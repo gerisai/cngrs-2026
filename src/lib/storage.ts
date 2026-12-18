@@ -10,12 +10,25 @@ import { eq, lt, and } from "drizzle-orm";
 
 export const r2Client = new S3Client({
   region: "auto",
-  endpoint: `https://${process.env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`,
+  // R2_ENDPOINT is only set locally (S3Mock)
+  endpoint:
+    process.env.R2_ENDPOINT ||
+    `https://${process.env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`,
+  forcePathStyle: !!process.env.R2_ENDPOINT,
   credentials: {
     accessKeyId: process.env.R2_ACCESS_KEY_ID || "",
     secretAccessKey: process.env.R2_SECRET_ACCESS_KEY || "",
   },
 });
+
+// Public https URL, unless the domain says http:// (local environment)
+function publicUrl(key: string) {
+  const domain = process.env.R2_PUBLIC_DOMAIN ?? "";
+  const base = domain.startsWith("http://")
+    ? domain
+    : `https://${domain.replace(/^https:\/\//, "")}`;
+  return `${base}/${key}`;
+}
 
 // HEIC (iPhone) por contenido, no por nombre: llegan fotos HEIC llamadas .jpg
 function isHeic(buffer: Buffer) {
@@ -54,9 +67,7 @@ export async function uploadFile(file: File, folder: string) {
       }),
     );
 
-    // Retornamos la URL pública asegurando que tenga el protocolo https
-    const domain = process.env.R2_PUBLIC_DOMAIN?.replace(/^https?:\/\//, "");
-    return `https://${domain}/${fileName}`;
+    return publicUrl(fileName);
   } catch (error) {
     console.error("Error uploading to R2:", error);
     throw new Error("Failed to upload file to storage");
@@ -216,8 +227,7 @@ export async function cleanupExpiredTemporaryFiles() {
 const CARTA_RESPONSIVA_KEY = "templates/carta-responsiva.pdf";
 
 export function getCartaResponsivaUrl(): string {
-  const domain = process.env.R2_PUBLIC_DOMAIN?.replace(/^https?:\/\//, "");
-  return `https://${domain}/${CARTA_RESPONSIVA_KEY}`;
+  return publicUrl(CARTA_RESPONSIVA_KEY);
 }
 
 export async function checkCartaResponsivaExists(): Promise<boolean> {

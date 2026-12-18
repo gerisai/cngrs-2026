@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Starts the containers and creates the tables in an empty local database.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+docker compose up -d
+psql_local() { docker compose exec -T postgres psql -U postgres -d main -v ON_ERROR_STOP=1 -qtA "$@"; }
+until docker compose exec -T postgres pg_isready -q -h 127.0.0.1 -U postgres -d main; do sleep 1; done
+
+if [ -z "$(psql_local -c "select to_regclass('public.users')")" ]; then
+  # Built from schema.ts: the migrations don't include every column
+  schema="$(npx drizzle-kit export)"
+  printf '%s\n' "$schema" | sed -n '/^CREATE /,$p' | psql_local --single-transaction
+  echo "Tablas creadas."
+fi
+psql_local -c "insert into settings (id) select 1 where not exists (select 1 from settings)"
+echo "Entorno local listo."

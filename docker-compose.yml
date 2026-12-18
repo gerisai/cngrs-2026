@@ -1,0 +1,39 @@
+# Local environment for development. Ports only listen on 127.0.0.1: the database may have real data.
+name: cngrs-local
+
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: main
+    ports: ["127.0.0.1:5432:5432"]
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "main"]
+      interval: 2s
+      retries: 30
+
+  # Neon's driver speaks HTTP; this proxy translates it to Postgres.
+  neon-proxy:
+    image: ghcr.io/timowilhelm/local-neon-http-proxy:main
+    environment:
+      PG_CONNECTION_STRING: postgres://postgres:postgres@postgres:5432/main
+    ports: ["127.0.0.1:4444:4444"]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  # Cloudflare R2 (S3) substitute
+  s3:
+    image: adobe/s3mock
+    user: root # the volume belongs to root
+    environment:
+      COM_ADOBE_TESTING_S3MOCK_STORE_INITIAL_BUCKETS: cngrs-local
+      COM_ADOBE_TESTING_S3MOCK_STORE_ROOT: /data
+      COM_ADOBE_TESTING_S3MOCK_STORE_RETAIN_FILES_ON_EXIT: "true"
+    ports: ["127.0.0.1:9000:9090"]
+    volumes: ["s3data:/data"]
+
+volumes:
+  pgdata:
+  s3data:
