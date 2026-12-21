@@ -8,6 +8,7 @@ import { ADULT_COMPANION_LIMIT, REGULAR_LIMIT } from "@/lib/capacity";
 import { payments, pendingRegistrations, users } from "@/db/schema";
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
+import { after } from "next/server";
 import {
   checkCapacity,
   finalizeCardRegistration,
@@ -15,6 +16,7 @@ import {
   type PendingRegistrationData,
   validateRegistration,
 } from "@/lib/registration";
+import { scanReceipt } from "@/lib/receipt-scan";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY || "", {
   apiVersion: "2024-12-18.acacia" as any,
@@ -339,6 +341,7 @@ export async function uploadManualPaymentProof(
       status: "revision",
       proofUrl: url,
     });
+    after(() => scanReceipt(url));
 
     revalidatePath("/dashboard");
     return { success: true };

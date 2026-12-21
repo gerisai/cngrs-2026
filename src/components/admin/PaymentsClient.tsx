@@ -4,6 +4,7 @@ import { motion } from "framer-motion";
 import { Clock, FileText, AlertCircle } from "lucide-react";
 import * as React from "react";
 import { validatePayment } from "@/app/actions/admin";
+import { ReceiptBadge } from "@/components/admin/ReceiptBadge";
 import { DashboardCard } from "@/components/dashboard/DashboardCard";
 import { Button } from "@/components/ui/Button";
 import {
@@ -93,6 +94,7 @@ export function PaymentsClient({ initialPayments }: PaymentsClientProps) {
                           ${payment.amount} MXN
                         </span>
                       </p>
+                      <ReceiptBadge payment={payment} />
                     </div>
                   </div>
                   <Button
@@ -158,6 +160,7 @@ export function PaymentsClient({ initialPayments }: PaymentsClientProps) {
               <p className="text-lg font-black text-secondary">
                 ${selectedPayment?.amount} MXN
               </p>
+              {selectedPayment && <ReceiptBadge payment={selectedPayment} />}
             </div>
             <div className="bg-gray-50 p-4 rounded-xl border border-gray-100 text-center">
               <p className="text-[9px] font-black text-gray-400 uppercase mb-1">

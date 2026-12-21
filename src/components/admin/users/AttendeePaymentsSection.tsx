@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import * as React from "react";
 import { deletePayment } from "@/app/actions/admin-payments";
+import { ReceiptBadge } from "@/components/admin/ReceiptBadge";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/utils";
 import { PaymentEditorModal, type PaymentRow } from "./PaymentEditorModal";
@@ -150,6 +151,7 @@ export function AttendeePaymentsSection({
                             },
                           )}
                         </p>
+                        <ReceiptBadge payment={payment} />
                       </div>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">

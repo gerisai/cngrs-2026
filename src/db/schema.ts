@@ -3,6 +3,7 @@ import {
   boolean,
   integer,
   jsonb,
+  numeric,
   pgEnum,
   pgTable,
   serial,
@@ -107,6 +108,9 @@ export const payments = pgTable("payments", {
   type: text("type").notNull(),
   method: paymentMethodEnum("method").notNull(),
   proofUrl: text("proof_url"),
+  // Monto leído del comprobante con Google Vision (null = no detectado)
+  detectedAmount: numeric("detected_amount", { mode: "number" }),
+  receiptScannedAt: timestamp("receipt_scanned_at"), // null = sin analizar
   status: paymentStatusEnum("payment_status").default("pendiente").notNull(),
   rejectionReason: text("rejection_reason"),
   createdAt: timestamp("created_at").defaultNow().notNull(),

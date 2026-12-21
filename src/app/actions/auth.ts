@@ -13,6 +13,7 @@ import {
   pgCode,
   validateRegistration,
 } from "@/lib/registration";
+import { scanReceipt } from "@/lib/receipt-scan";
 import { notifyAdmin } from "@/lib/telegram";
 import {
   uploadFile,
@@ -127,6 +128,7 @@ export async function registerUser(formData: FormData) {
       documentUrl: docUrl,
       payment: { amount, status: "revision", proofUrl },
     });
+    after(() => scanReceipt(proofUrl));
 
     if (sessionId) await confirmTemporaryFiles(sessionId);
 
@@ -218,6 +220,7 @@ export async function submitRegistrationProof(
       status: "revision",
       proofUrl: url,
     });
+    after(() => scanReceipt(url));
 
     // Settear cookie de sesión (solo para esta sesión del navegador)
     const cookieStore = await cookies();

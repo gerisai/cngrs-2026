@@ -1,5 +1,6 @@
 import {
   DeleteObjectCommand,
+  GetObjectCommand,
   HeadObjectCommand,
   PutObjectCommand,
   S3Client,
@@ -157,12 +158,25 @@ export async function abandonTemporaryFiles(sessionId: string) {
   }
 }
 
+// La URL es: https://dominio.com/folder/uuid.ext → folder/uuid.ext
+function keyFromUrl(url: string) {
+  const domain = process.env.R2_PUBLIC_DOMAIN?.replace(/^https?:\/\//, "");
+  return url.split(`${domain}/`)[1];
+}
+
+export async function readFile(url: string) {
+  const key = keyFromUrl(url);
+  if (!key) throw new Error(`URL fuera del almacenamiento: ${url}`);
+  const object = await r2Client.send(
+    new GetObjectCommand({ Bucket: process.env.R2_BUCKET_NAME, Key: key }),
+  );
+  if (!object.Body) throw new Error(`Archivo vacío: ${key}`);
+  return Buffer.from(await object.Body.transformToByteArray());
+}
+
 export async function deleteFile(url: string) {
   try {
-    // Extraer la Key del archivo de la URL
-    // La URL es: https://dominio.com/folder/uuid.ext
-    const domain = process.env.R2_PUBLIC_DOMAIN?.replace(/^https?:\/\//, "");
-    const key = url.split(`${domain}/`)[1];
+    const key = keyFromUrl(url);
 
     if (!key) return;
 

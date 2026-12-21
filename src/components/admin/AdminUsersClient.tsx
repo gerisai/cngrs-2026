@@ -25,6 +25,7 @@ import { AttendeePaymentsSection } from "@/components/admin/users/AttendeePaymen
 import { EditAttendeeModal } from "@/components/admin/users/EditAttendeeModal";
 import type { Localities } from "@/components/auth/register/types";
 import { DashboardCard } from "@/components/dashboard/DashboardCard";
+import { ReceiptSummaryBadge } from "@/components/admin/ReceiptBadge";
 import { Button } from "@/components/ui/Button";
 import { Drawer } from "@/components/ui/Drawer";
 import { Input } from "@/components/ui/Input";
@@ -353,6 +354,9 @@ export function AdminUsersClient({
                 <th className="px-6 py-4 text-[10px] font-black text-gray-400 uppercase tracking-widest">
                   País
                 </th>
+                <th className="px-6 py-4 text-[10px] font-black text-gray-400 uppercase tracking-widest">
+                  Comprobante
+                </th>
                 <th className="px-6 py-4 text-[10px] font-black text-gray-400 uppercase tracking-widest text-right">
                   Acciones
                 </th>
@@ -391,6 +395,9 @@ export function AdminUsersClient({
                     <span className="text-[10px] font-black text-secondary uppercase tracking-widest bg-gray-100 px-2.5 py-1 rounded-md">
                       {user.country}
                     </span>
+                  </td>
+                  <td className="px-6 py-4">
+                    <ReceiptSummaryBadge payments={user.payments ?? []} />
                   </td>
                   <td className="px-6 py-4 text-right">
                     <Button

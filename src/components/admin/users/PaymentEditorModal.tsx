@@ -21,6 +21,8 @@ export type PaymentRow = {
   status: string;
   rejectionReason: string | null;
   proofUrl: string | null;
+  detectedAmount: number | null;
+  receiptScannedAt: Date | string | null;
   createdAt: string | Date;
 };
 

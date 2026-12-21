@@ -29,6 +29,13 @@
       "when": 1792045837859,
       "tag": "0003_nervous_stryfe",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797863669994,
+      "tag": "0004_receipt_amount",
+      "breakpoints": true
     }
   ]
 }
