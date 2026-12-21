@@ -11,7 +11,7 @@ import {
 } from "@/db/schema";
 import { ADULT_COMPANION_LIMIT, REGULAR_LIMIT } from "@/lib/capacity";
 import { confirmTemporaryFiles } from "@/lib/storage";
-import { notifyAdmin } from "@/lib/telegram";
+import { notifyAdmin, telegramHtml } from "@/lib/telegram";
 import {
   getAdultCompanionCount,
   getRegularRegistrationCount,
@@ -234,7 +234,7 @@ export async function finalizeCardRegistration(
   const pending = await findPending();
   if (!pending) {
     await notifyAdmin(
-      `🚨 *PAGO SIN REGISTRO*\n\nStripe cobró pero no hay registro pendiente.\n🧾 Sesión: ${session.id}\n👤 ${session.customer_details?.name ?? "-"}\n📧 ${session.customer_details?.email ?? "-"}\n💰 $${(session.amount_total ?? 0) / 100} MXN`,
+      telegramHtml`🚨 <b>PAGO SIN REGISTRO</b>\n\nStripe cobró pero no hay registro pendiente.\n🧾 Sesión: ${session.id}\n👤 ${session.customer_details?.name ?? "-"}\n📧 ${session.customer_details?.email ?? "-"}\n💰 $${(session.amount_total ?? 0) / 100} MXN`,
     );
     return {
       ok: false,
@@ -295,7 +295,7 @@ export async function finalizeCardRegistration(
       .set({ status: "failed", error: message })
       .where(eq(pendingRegistrations.id, pending.id));
     await notifyAdmin(
-      `🚨 *PAGO CON TARJETA SIN CUENTA*\n\n👤 ${data.firstName} ${data.lastName}\n📱 ${data.phone}\n💰 $${amount} MXN (${pending.paymentType})\n🧾 Sesión Stripe: ${session.id}\n❌ ${message}`,
+      telegramHtml`🚨 <b>PAGO CON TARJETA SIN CUENTA</b>\n\n👤 ${data.firstName} ${data.lastName}\n📱 ${data.phone}\n💰 $${amount} MXN (${pending.paymentType})\n🧾 Sesión Stripe: ${session.id}\n❌ ${message}`,
     );
     return {
       ok: false,

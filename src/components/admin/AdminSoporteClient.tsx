@@ -66,6 +66,7 @@ export function AdminSoporteClient({
   const [isEditingTelegram, setIsEditingTelegram] = React.useState(
     !initialTelegramToken || !initialTelegramChatId,
   );
+  const [telegramError, setTelegramError] = React.useState("");
   const [telegramSaved, setTelegramSaved] = React.useState(false);
 
   const messagesEndRef = React.useRef<HTMLDivElement>(null);
@@ -145,7 +146,12 @@ export function AdminSoporteClient({
   };
 
   const handleSaveTelegram = async () => {
-    await updateTelegramConfig(telegramToken, telegramChatId);
+    setTelegramError("");
+    const result = await updateTelegramConfig(telegramToken, telegramChatId);
+    if (!result.success) {
+      setTelegramError(result.error ?? "No se pudo guardar.");
+      return;
+    }
     setTelegramSaved(true);
     setIsEditingTelegram(false);
     setTimeout(() => setTelegramSaved(false), 2000);
@@ -207,6 +213,11 @@ export function AdminSoporteClient({
                 Notificaciones Telegram
               </span>
             </div>
+            {telegramError && (
+              <p role="alert" className="text-xs font-bold text-red-500">
+                {telegramError}
+              </p>
+            )}
             {isEditingTelegram ? (
               <div className="flex flex-col sm:flex-row gap-2">
                 <Input
