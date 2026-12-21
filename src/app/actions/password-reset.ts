@@ -1,6 +1,6 @@
 "use server";
 
-import { notifyAdmin } from "@/lib/telegram";
+import { notifyAdmin, telegramHtml } from "@/lib/telegram";
 
 export async function sendPasswordResetRequest(phone: string, message: string) {
   try {
@@ -26,7 +26,7 @@ export async function sendPasswordResetRequest(phone: string, message: string) {
     }
 
     // Format and send Telegram notification
-    const notification = `🔐 *SOLICITUD DE CAMBIO DE CONTRASEÑA*\n\n📱 *Teléfono:* ${phone}\n\n💬 *Mensaje:*\n${message}\n\n---\n⏰ *Fecha:* ${new Date().toLocaleString("es-MX")}`;
+    const notification = telegramHtml`🔐 <b>SOLICITUD DE CAMBIO DE CONTRASEÑA</b>\n\n📱 <b>Teléfono:</b> ${phone}\n\n💬 <b>Mensaje:</b>\n${message}\n\n---\n⏰ <b>Fecha:</b> ${new Date().toLocaleString("es-MX")}`;
 
     const result = await notifyAdmin(notification);
 

@@ -1,9 +1,10 @@
 "use server";
 
-import { desc, eq, gt, and } from "drizzle-orm";
+import { and, desc, eq, gt } from "drizzle-orm";
 import { db } from "@/db";
-import { requireAdmin } from "@/lib/admin-auth";
 import { settings, supportChats, supportMessages } from "@/db/schema";
+import { requireAdmin } from "@/lib/admin-auth";
+import { checkTelegramConfig, notifyAdmin, telegramHtml } from "@/lib/telegram";
 
 export async function createSupportChat(
   visitorName: string,
@@ -30,11 +31,18 @@ export async function createSupportChat(
 
 export async function updateTelegramConfig(token: string, chatId: string) {
   await requireAdmin();
+  const telegramToken = token.trim();
+  const telegramChatId = chatId.trim();
+  // Ambos vacíos desactiva las notificaciones.
+  if (telegramToken || telegramChatId) {
+    const error = await checkTelegramConfig(telegramToken, telegramChatId);
+    if (error) return { success: false, error };
+  }
   const existing = await db.query.settings.findFirst();
   if (existing) {
     await db.update(settings).set({
-      telegramToken: token,
-      telegramChatId: chatId,
+      telegramToken,
+      telegramChatId,
       updatedAt: new Date(),
     });
   }
@@ -74,13 +82,12 @@ export async function sendSupportMessage(
 
       if (visitorMessages.length === 1) {
         const chat = await getChatById(chatId);
-        const config = await db.query.settings.findFirst();
 
-        if (config?.telegramToken && config?.telegramChatId && chat) {
-          const notification = `🔔 *Soporte CNGRS26*\n\n👤 *${chat.visitorName}* dice:\n"${message}"\n\n[Responder en el Panel](${process.env.NEXT_PUBLIC_APP_URL || "https://cngrs.mx"}/admin/soporte)`;
-          const url = `https://api.telegram.org/bot${config.telegramToken}/sendMessage?chat_id=${config.telegramChatId}&text=${encodeURIComponent(notification)}&parse_mode=Markdown`;
-
-          await fetch(url);
+        if (chat) {
+          const panelUrl = `${process.env.NEXT_PUBLIC_APP_URL || "https://cngrs.mx"}/admin/soporte`;
+          await notifyAdmin(
+            telegramHtml`🔔 <b>Soporte CNGRS26</b>\n\n👤 <b>${chat.visitorName}</b> dice:\n"${message}"\n\n<a href="${panelUrl}">Responder en el Panel</a>`,
+          );
         }
       }
     } catch (error) {
