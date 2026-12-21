@@ -13,6 +13,7 @@ node --env-file=.env.local scripts/create-admin.mjs --user
 npm run dev
 ```
 
+- **Reset a password:** `node --env-file=.env.local scripts/create-admin.mjs --reset`
 - **Carta Responsiva:** upload a test PDF from the admin panel.
 - **Stripe:** put test keys in `.env.local` and run
   `stripe listen --forward-to http://localhost:3000/api/webhook/stripe`.
