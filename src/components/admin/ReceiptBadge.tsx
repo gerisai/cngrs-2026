@@ -7,6 +7,8 @@ type ReceiptPayment = {
   proofUrl: string | null;
   detectedAmount: number | null;
   receiptScannedAt: Date | string | null;
+  receiptReference: string | null;
+  duplicateOf?: string[];
 };
 
 type State = "match" | "mismatch" | "unreadable" | "unscanned";
@@ -41,7 +43,11 @@ function Badge({ state, label }: { state: State; label: string }) {
   );
 }
 
-/** Marcador de un pago. */
+function duplicates(payment: ReceiptPayment) {
+  return payment.status === "rechazado" ? [] : (payment.duplicateOf ?? []);
+}
+
+/** Marcadores de un pago: monto, duplicado e identificador leído. */
 export function ReceiptBadge({ payment }: { payment: ReceiptPayment }) {
   const state = receiptState(payment);
   if (!state) return null;
@@ -51,7 +57,25 @@ export function ReceiptBadge({ payment }: { payment: ReceiptPayment }) {
     unreadable: "Monto no detectado",
     unscanned: "Sin analizar",
   }[state];
-  return <Badge state={state} label={label} />;
+  const others = duplicates(payment);
+  return (
+    <span className="flex flex-col items-start gap-1">
+      <Badge state={state} label={label} />
+      {others.length > 0 && (
+        <Badge
+          state="mismatch"
+          label={`Posible duplicado: ${[...new Set(others)].join(", ")}`}
+        />
+      )}
+      {payment.receiptScannedAt && (
+        <span className="break-all text-[9px] font-bold text-gray-400">
+          {payment.receiptReference
+            ? `Clave/folio: ${payment.receiptReference}`
+            : "Sin clave/folio detectado"}
+        </span>
+      )}
+    </span>
+  );
 }
 
 /** Resumen de todos los comprobantes de un asistente: gana el peor caso. */
@@ -65,11 +89,17 @@ export function ReceiptSummaryBadge({
     ["mismatch", "unreadable", "unscanned", "match"] as const
   ).find((state) => states.includes(state));
   if (!worst) return <span className="text-gray-300">—</span>;
+  const duplicated = payments.some((p) => duplicates(p).length > 0);
   const label = {
     match: "Monto coincide",
     mismatch: "Monto no coincide",
     unreadable: "Monto no detectado",
     unscanned: "Sin analizar",
   }[worst];
-  return <Badge state={worst} label={label} />;
+  return (
+    <span className="flex flex-col items-start gap-1">
+      <Badge state={worst} label={label} />
+      {duplicated && <Badge state="mismatch" label="Posible duplicado" />}
+    </span>
+  );
 }

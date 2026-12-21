@@ -23,6 +23,8 @@ export type PaymentRow = {
   proofUrl: string | null;
   detectedAmount: number | null;
   receiptScannedAt: Date | string | null;
+  receiptReference: string | null;
+  duplicateOf?: string[];
   createdAt: string | Date;
 };
 

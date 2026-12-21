@@ -14,6 +14,7 @@ import {
 } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db";
+import { duplicateMarker } from "@/lib/receipt-duplicates";
 import { requireAdmin } from "@/lib/admin-auth";
 import {
   getRequiredAmount,
@@ -178,7 +179,7 @@ export async function updateVenue(data: any) {
 // --- GESTIÓN DE USUARIOS (ASISTENTES) ---
 export async function getUsers() {
   await requireAdmin();
-  return await db.query.users.findMany({
+  const attendees = await db.query.users.findMany({
     where: eq(users.role, "user"),
     with: {
       emergencyContact: true,
@@ -187,6 +188,11 @@ export async function getUsers() {
     },
     orderBy: [desc(users.createdAt)],
   });
+  const mark = await duplicateMarker();
+  return attendees.map((user) => ({
+    ...user,
+    payments: user.payments.map(mark),
+  }));
 }
 
 export async function deleteUser(userId: string) {
@@ -316,13 +322,14 @@ export async function updateUserDocument(userId: string, formData: FormData) {
 // --- GESTIÓN DE PAGOS ---
 export async function getPendingPayments() {
   await requireAdmin();
-  return await db.query.payments.findMany({
+  const pending = await db.query.payments.findMany({
     where: eq(payments.status, "revision"),
     with: {
       user: true,
     },
     orderBy: [desc(payments.createdAt)],
   });
+  return pending.map(await duplicateMarker());
 }
 
 export async function getRejectedPayments() {

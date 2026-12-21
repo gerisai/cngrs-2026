@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { payments } from "@/db/schema";
 import { extractReceiptAmount } from "@/lib/receipt-amount";
+import { extractReceiptReference } from "@/lib/receipt-reference";
 import { readFile } from "@/lib/storage";
 
 // En local (R2_ENDPOINT sólo existe ahí) se limitan las llamadas de pago a
@@ -41,7 +42,7 @@ async function readText(image: Buffer): Promise<string> {
   return json.responses?.[0]?.fullTextAnnotation?.text ?? "";
 }
 
-// Lee el monto del comprobante ya guardado y lo anota en el pago. Nunca lanza:
+// Lee el monto y el identificador del comprobante ya guardado y los anota. Nunca lanza:
 // un fallo de OCR no debe afectar la subida; el pago queda "sin analizar" y
 // scripts/scan-receipts.ts lo reintenta.
 export async function scanReceipt(proofUrl: string): Promise<boolean> {
@@ -60,6 +61,7 @@ export async function scanReceipt(proofUrl: string): Promise<boolean> {
       .update(payments)
       .set({
         detectedAmount: extractReceiptAmount(text),
+        receiptReference: extractReceiptReference(text),
         receiptScannedAt: new Date(),
       })
       .where(eq(payments.proofUrl, proofUrl));

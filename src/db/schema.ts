@@ -111,6 +111,8 @@ export const payments = pgTable("payments", {
   // Monto leído del comprobante con Google Vision (null = no detectado)
   detectedAmount: numeric("detected_amount", { mode: "number" }),
   receiptScannedAt: timestamp("receipt_scanned_at"), // null = sin analizar
+  // Clave de rastreo (SPEI) o folio de venta (efectivo), para hallar duplicados
+  receiptReference: text("receipt_reference"),
   status: paymentStatusEnum("payment_status").default("pendiente").notNull(),
   rejectionReason: text("rejection_reason"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
