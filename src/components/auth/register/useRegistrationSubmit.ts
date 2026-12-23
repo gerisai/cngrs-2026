@@ -44,7 +44,8 @@ export function useRegistrationSubmit({
 
     if (result.success) {
       clearRegStorage();
-      router.push("/dashboard");
+      // Si la sesión ya estaba abierta, /auth/login redirige al panel.
+      router.push(result.signedIn ? "/dashboard" : "/auth/login");
       return;
     }
 

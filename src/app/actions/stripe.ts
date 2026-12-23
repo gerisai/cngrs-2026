@@ -7,6 +7,7 @@ import { db } from "@/db";
 import { ADULT_COMPANION_LIMIT, REGULAR_LIMIT } from "@/lib/capacity";
 import { payments, pendingRegistrations, users } from "@/db/schema";
 import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
 import { after } from "next/server";
 import {
   checkCapacity,
@@ -17,6 +18,9 @@ import {
 } from "@/lib/registration";
 import { scanReceipt } from "@/lib/receipt-scan";
 import { readSessionUserId, setSessionCookie } from "@/lib/session";
+
+// Marca el navegador que empezó el registro con tarjeta.
+const PENDING_COOKIE = "pending_registration";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY || "", {
   apiVersion: "2024-12-18.acacia" as any,
@@ -190,6 +194,15 @@ export async function savePendingRegistration(formData: FormData) {
       .values({ id, ...values })
       .onConflictDoUpdate({ target: pendingRegistrations.id, set: values });
 
+    const cookieStore = await cookies();
+    cookieStore.set(PENDING_COOKIE, id, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax", // debe volver con la redirección desde Stripe
+      maxAge: 60 * 60 * 24, // lo que dura una sesión de Checkout
+      path: "/",
+    });
+
     return { success: true, id };
   } catch (error) {
     console.error("Error guardando registro pendiente:", error);
@@ -200,18 +213,26 @@ export async function savePendingRegistration(formData: FormData) {
   }
 }
 
-// Regreso del navegador desde Stripe: finaliza (o recupera) el registro y
-// abre la sesión. No depende de localStorage.
+// Regreso del navegador desde Stripe: finaliza (o recupera) el registro. No
+// depende de localStorage. El enlace de regreso no basta para entrar: sólo abre
+// sesión, una vez, en el navegador que empezó el registro.
 export async function completeCardRegistration(checkoutSessionId: string) {
   try {
     const session = await stripe.checkout.sessions.retrieve(checkoutSessionId);
     const result = await finalizeCardRegistration(session);
     if (!result.ok) return { success: false, error: result.error };
 
-    await setSessionCookie(result.userId);
+    const cookieStore = await cookies();
+    const startedHere =
+      !!session.metadata?.sessionId &&
+      cookieStore.get(PENDING_COOKIE)?.value === session.metadata.sessionId;
+    if (startedHere) {
+      await setSessionCookie(result.userId);
+      cookieStore.delete(PENDING_COOKIE);
+    }
 
     revalidatePath("/dashboard");
-    return { success: true, userId: result.userId };
+    return { success: true, signedIn: startedHere };
   } catch (error) {
     console.error("Error completando registro con tarjeta:", error);
     return {
