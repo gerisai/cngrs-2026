@@ -9,6 +9,7 @@ type ReceiptPayment = {
   receiptScannedAt: Date | string | null;
   receiptReference: string | null;
   duplicateOf?: string[];
+  amountWithFee?: number;
 };
 
 type State = "match" | "mismatch" | "unreadable" | "unscanned";
@@ -19,7 +20,11 @@ function receiptState(payment: ReceiptPayment): State | null {
   if (!payment.receiptScannedAt) return "unscanned";
   if (payment.detectedAmount === null) return "unreadable";
   // Se compara al mostrar, así sigue vigente si el admin corrige el monto
-  return payment.detectedAmount === payment.amount ? "match" : "mismatch";
+  // También vale el total con comisión: hay comprobantes por $107 de un pago de $100
+  return payment.detectedAmount === payment.amount ||
+    payment.detectedAmount === payment.amountWithFee
+    ? "match"
+    : "mismatch";
 }
 
 const STYLES = {
@@ -52,7 +57,10 @@ export function ReceiptBadge({ payment }: { payment: ReceiptPayment }) {
   const state = receiptState(payment);
   if (!state) return null;
   const label = {
-    match: "Monto coincide",
+    match:
+      payment.detectedAmount === payment.amount
+        ? "Monto coincide"
+        : `Coincide con comisión: $${payment.detectedAmount?.toLocaleString("es-MX")}`,
     mismatch: `No coincide: comprobante $${payment.detectedAmount?.toLocaleString("es-MX")}`,
     unreadable: "Monto no detectado",
     unscanned: "Sin analizar",
@@ -79,17 +87,44 @@ export function ReceiptBadge({ payment }: { payment: ReceiptPayment }) {
 }
 
 /** Resumen de todos los comprobantes de un asistente: gana el peor caso. */
+function receiptSummary(payments: ReceiptPayment[]) {
+  const states = payments.map(receiptState);
+  const worst = (
+    ["mismatch", "unreadable", "unscanned", "match"] as const
+  ).find((state) => states.includes(state));
+  return {
+    worst,
+    duplicated: payments.some((p) => duplicates(p).length > 0),
+  };
+}
+
+export const RECEIPT_FILTERS = [
+  { value: "match", label: "Monto coincide" },
+  { value: "mismatch", label: "Monto no coincide" },
+  { value: "unreadable", label: "Monto no detectado" },
+  { value: "unscanned", label: "Sin analizar" },
+  { value: "duplicate", label: "Posible duplicado" },
+  { value: "none", label: "Sin comprobante" },
+];
+
+/** Mismo criterio que el marcador de la lista. */
+export function matchesReceiptFilter(
+  payments: ReceiptPayment[],
+  filter: string,
+) {
+  if (!filter) return true;
+  const { worst, duplicated } = receiptSummary(payments);
+  if (filter === "duplicate") return duplicated;
+  return (worst ?? "none") === filter;
+}
+
 export function ReceiptSummaryBadge({
   payments,
 }: {
   payments: ReceiptPayment[];
 }) {
-  const states = payments.map(receiptState);
-  const worst = (
-    ["mismatch", "unreadable", "unscanned", "match"] as const
-  ).find((state) => states.includes(state));
+  const { worst, duplicated } = receiptSummary(payments);
   if (!worst) return <span className="text-gray-300">—</span>;
-  const duplicated = payments.some((p) => duplicates(p).length > 0);
   const label = {
     match: "Monto coincide",
     mismatch: "Monto no coincide",

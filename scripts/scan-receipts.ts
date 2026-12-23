@@ -1,5 +1,6 @@
 // Analiza con Google Vision los comprobantes que aún no se han analizado.
 // --missing-id: en su lugar, repite los ya analizados que no tienen clave/folio.
+// --mismatched: repite los ya analizados cuyo monto leído no coincide o falta.
 // --limit=N: analiza como máximo N.
 // Cada comprobante es una llamada (de pago) a Vision.
 //   npx tsx --env-file=.env --env-file=.env.local scripts/scan-receipts.ts          → sólo cuenta (local)
@@ -10,29 +11,46 @@ import { and, desc, isNotNull, isNull, ne } from "drizzle-orm";
 import { db } from "@/db";
 import { payments } from "@/db/schema";
 import { localScanLimitReached, scanReceipt } from "@/lib/receipt-scan";
+import { totalWithStripeFee } from "@/lib/stripe-fee";
 
 async function main() {
   const missingId = process.argv.includes("--missing-id");
+  const mismatched = process.argv.includes("--mismatched");
   const limitArg = process.argv.find((a) => a.startsWith("--limit="));
   const limit = limitArg ? Number(limitArg.split("=")[1]) : Infinity;
   if (Number.isNaN(limit)) throw new Error("--limit debe ser un número");
 
-  const pending = await db
-    .select({ proofUrl: payments.proofUrl })
+  const rows = await db
+    .select({
+      proofUrl: payments.proofUrl,
+      amount: payments.amount,
+      detectedAmount: payments.detectedAmount,
+    })
     .from(payments)
     .where(
       and(
         isNotNull(payments.proofUrl),
-        missingId
-          ? and(
-              isNotNull(payments.receiptScannedAt),
-              isNull(payments.receiptReference),
-            )
-          : isNull(payments.receiptScannedAt),
+        mismatched
+          ? isNotNull(payments.receiptScannedAt)
+          : missingId
+            ? and(
+                isNotNull(payments.receiptScannedAt),
+                isNull(payments.receiptReference),
+              )
+            : isNull(payments.receiptScannedAt),
         ne(payments.status, "rechazado"), // su archivo ya se borró
       ),
     )
     .orderBy(desc(payments.createdAt));
+  const config = await db.query.settings.findFirst();
+  // Los que ya coinciden (con o sin comisión) no se vuelven a pagar
+  const pending = mismatched
+    ? rows.filter(
+        (r) =>
+          r.detectedAmount !== r.amount &&
+          r.detectedAmount !== totalWithStripeFee(r.amount, config),
+      )
+    : rows;
   console.log(`${pending.length} comprobantes por analizar.`);
   if (!process.argv.includes("--run")) {
     console.log("Agrega --run para analizarlos.");
