@@ -1,5 +1,7 @@
 // Analiza con Google Vision los comprobantes que aún no se han analizado.
-// --missing-id: en su lugar, repite los ya analizados que no tienen clave/folio.
+// --missing-id: en su lugar, repite los ya analizados que no tienen clave/folio
+// o tienen otro dato en su lugar: un número de cuenta, o en transferencias una
+// referencia numérica corta.
 // --mismatched: repite los ya analizados cuyo monto leído no coincide o falta.
 // --limit=N: analiza como máximo N.
 // Cada comprobante es una llamada (de pago) a Vision.
@@ -7,7 +9,7 @@
 //   npx tsx --env-file=.env --env-file=.env.local scripts/scan-receipts.ts --run    → analiza (local)
 // En local hace máximo 5 llamadas por corrida (RECEIPT_SCAN_LIMIT).
 // Sin --env-file=.env.local usa la base y los archivos de .env (producción).
-import { and, desc, isNotNull, isNull, ne } from "drizzle-orm";
+import { and, desc, eq, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { payments } from "@/db/schema";
 import { localScanLimitReached, scanReceipt } from "@/lib/receipt-scan";
@@ -35,7 +37,14 @@ async function main() {
           : missingId
             ? and(
                 isNotNull(payments.receiptScannedAt),
-                isNull(payments.receiptReference),
+                or(
+                  isNull(payments.receiptReference),
+                  sql`${payments.receiptReference} ~ '^[0-9]{18,}$'`,
+                  and(
+                    eq(payments.method, "transferencia"),
+                    sql`${payments.receiptReference} ~ '^[0-9]{1,10}$'`,
+                  ),
+                ),
               )
             : isNull(payments.receiptScannedAt),
         ne(payments.status, "rechazado"), // su archivo ya se borró
