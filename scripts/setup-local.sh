@@ -13,5 +13,10 @@ if [ -z "$(psql_local -c "select to_regclass('public.users')")" ]; then
   printf '%s\n' "$schema" | sed -n '/^CREATE /,$p' | psql_local --single-transaction
   echo "Tablas creadas."
 fi
+# Local databases created before rooms existed
+if [ -z "$(psql_local -c "select to_regclass('public.rooms')")" ]; then
+  psql_local --single-transaction < drizzle/0006_rooms.sql
+fi
+psql_local < drizzle/0007_seed_rooms.sql
 psql_local -c "insert into settings (id) select 1 where not exists (select 1 from settings)"
 echo "Entorno local listo."

@@ -41,7 +41,23 @@ export const tempFileStatusEnum = pgEnum("temp_file_status", [
   "abandoned",
 ]);
 
+export const roomTypeEnum = pgEnum("room_type", [
+  "cabana",
+  "habitacion_suite",
+  "habitacion_deluxe",
+  "habitacion_premium",
+  "modulo_campismo",
+  "modulo_ejecutivo",
+]);
+
 // Tables
+export const rooms = pgTable("rooms", {
+  id: serial("id").primaryKey(),
+  type: roomTypeEnum("type").notNull(),
+  name: text("name").notNull().unique(),
+  capacity: integer("capacity").notNull(),
+});
+
 export const users = pgTable("users", {
   id: uuid("id").primaryKey().defaultRandom(),
   firstName: text("first_name").notNull(),
@@ -62,6 +78,9 @@ export const users = pgTable("users", {
     .notNull(),
   passwordResetRequired: boolean("password_reset_required").default(false),
   checkedInAt: timestamp("checked_in_at"), // primer escaneo del QR en la entrada
+  roomId: integer("room_id").references(() => rooms.id, {
+    onDelete: "set null",
+  }), // null = sin habitación asignada
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
@@ -75,6 +94,14 @@ export const usersRelations = relations(users, ({ one, many }) => ({
     references: [healthInfo.userId],
   }),
   payments: many(payments),
+  room: one(rooms, {
+    fields: [users.roomId],
+    references: [rooms.id],
+  }),
+}));
+
+export const roomsRelations = relations(rooms, ({ many }) => ({
+  occupants: many(users),
 }));
 
 export const emergencyContacts = pgTable("emergency_contacts", {

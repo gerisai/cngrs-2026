@@ -35,6 +35,11 @@ export default async function AdminLayout({ children }: AdminLayoutProps) {
       href: "/admin/users",
     },
     {
+      icon: "BedDouble",
+      label: "Habitaciones",
+      href: "/admin/rooms",
+    },
+    {
       icon: "Building2",
       label: "Localidades",
       href: "/admin/localities",

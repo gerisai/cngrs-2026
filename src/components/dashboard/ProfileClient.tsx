@@ -2,6 +2,7 @@
 
 import { motion } from "framer-motion";
 import {
+  BedDouble,
   Lock,
   MapPin,
   Phone,
@@ -104,6 +105,15 @@ export function ProfileClient({ user }: ProfileClientProps) {
                 icon={<MapPin size={14} />}
                 label="Origen"
                 value={`${user.country}, ${user.state}`}
+              />
+              <ProfileStaticItem
+                icon={<BedDouble size={14} />}
+                label="Habitación"
+                value={
+                  user.checkedInAt
+                    ? (user.room?.name ?? "Sin asignar")
+                    : "Disponible al hacer check-in"
+                }
               />
               <ProfileStaticItem
                 icon={<UserIcon size={14} />}

@@ -41,6 +41,7 @@ import {
   ModalTitle,
 } from "@/components/ui/Modal";
 import { Select } from "@/components/ui/Select";
+import { ROOM_TYPE_LABELS, type RoomType } from "@/lib/rooms";
 import { cn } from "@/lib/utils";
 
 interface AdminUsersClientProps {
@@ -683,6 +684,23 @@ export function AdminUsersClient({
                     label="Localidad"
                     value={selectedUser.locality}
                     className="col-span-2"
+                  />
+                </div>
+              </div>
+
+              {/* Lodging */}
+              <div className="space-y-4">
+                <h4 className="text-[10px] font-black text-primary uppercase tracking-[0.2em] ml-2">
+                  Hospedaje
+                </h4>
+                <div className="bg-white border border-gray-100 rounded-[2rem] p-6 shadow-sm">
+                  <InfoItem
+                    label="Habitación"
+                    value={selectedUser.room?.name ?? "Sin asignar"}
+                    subValue={
+                      selectedUser.room &&
+                      ROOM_TYPE_LABELS[selectedUser.room.type as RoomType]
+                    }
                   />
                 </div>
               </div>

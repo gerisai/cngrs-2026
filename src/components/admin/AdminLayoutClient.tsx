@@ -3,6 +3,7 @@
 import {
   Bell,
   Banknote,
+  BedDouble,
   Building2,
   Calendar,
   CreditCard,
@@ -34,6 +35,7 @@ const iconMap: Record<string, React.ReactNode> = {
   Building2: <Building2 size={20} />,
   CreditCard: <CreditCard size={20} />,
   Banknote: <Banknote size={20} />,
+  BedDouble: <BedDouble size={20} />,
   MapPin: <MapPin size={20} />,
   Calendar: <Calendar size={20} />,
   Bell: <Bell size={20} />,
@@ -66,7 +68,7 @@ export default function AdminLayoutClient({
           </p>
         </div>
 
-        <nav className="flex-1 space-y-2">
+        <nav className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-2 -mx-4 px-4">
           {navItems.map((item) => (
             <AdminSidebarItem
               key={item.href}

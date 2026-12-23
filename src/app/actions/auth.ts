@@ -250,9 +250,12 @@ export async function getSessionUser() {
 
     const user = await db.query.users.findFirst({
       where: eq(users.id, userId),
+      // El resultado llega a componentes de cliente: nunca incluir el hash
+      columns: { password: false },
       with: {
         emergencyContact: true,
         healthInfo: true,
+        room: true,
       },
     });
 
@@ -265,6 +268,9 @@ export async function getSessionUser() {
 
     return {
       ...user,
+      // La habitación se revela hasta el check-in: antes ni siquiera se envía
+      roomId: user.checkedInAt ? user.roomId : null,
+      room: user.checkedInAt ? user.room : null,
       payments: userPayments,
       lastPayment: userPayments[0] || null,
     };

@@ -181,10 +181,12 @@ export async function getUsers() {
   await requireAdmin();
   const attendees = await db.query.users.findMany({
     where: eq(users.role, "user"),
+    columns: { password: false },
     with: {
       emergencyContact: true,
       healthInfo: true,
       payments: true,
+      room: true,
     },
     orderBy: [desc(users.createdAt)],
   });
@@ -241,6 +243,7 @@ export async function getAdmins() {
   await requireAdmin();
   return await db.query.users.findMany({
     where: eq(users.role, "admin"),
+    columns: { password: false },
     orderBy: [desc(users.createdAt)],
   });
 }
@@ -325,7 +328,7 @@ export async function getPendingPayments() {
   const pending = await db.query.payments.findMany({
     where: eq(payments.status, "revision"),
     with: {
-      user: true,
+      user: { columns: { password: false } },
     },
     orderBy: [desc(payments.createdAt)],
   });
@@ -347,7 +350,7 @@ export async function getRejectedPayments() {
       paidIds.length > 0 ? notInArray(payments.userId, paidIds) : undefined,
     ),
     with: {
-      user: true,
+      user: { columns: { password: false } },
     },
     orderBy: [desc(payments.createdAt)],
   });
