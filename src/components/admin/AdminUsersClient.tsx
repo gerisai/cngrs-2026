@@ -41,7 +41,9 @@ import {
   ModalTitle,
 } from "@/components/ui/Modal";
 import { Select } from "@/components/ui/Select";
+import { TeamBadge } from "@/components/ui/TeamBadge";
 import { ROOM_TYPE_LABELS, type RoomType } from "@/lib/rooms";
+import { TEAM_NAMES, type TeamId } from "@/lib/teams";
 import { cn } from "@/lib/utils";
 
 interface AdminUsersClientProps {
@@ -479,6 +481,9 @@ export function AdminUsersClient({
                       <span className="text-sm font-bold text-secondary uppercase">
                         {user.firstName} {user.lastName}
                       </span>
+                      {user.team && (
+                        <TeamBadge team={user.team} className="h-8 w-8" />
+                      )}
                     </div>
                   </td>
                   <td className="px-6 py-4 text-xs font-bold text-gray-500">
@@ -647,6 +652,15 @@ export function AdminUsersClient({
                   )}
                 </div>
               </div>
+
+              {selectedUser.team && (
+                <div className="flex flex-col items-center gap-2">
+                  <TeamBadge team={selectedUser.team} className="h-24 w-24" />
+                  <p className="text-[10px] font-black uppercase tracking-widest text-gray-500">
+                    Equipo {TEAM_NAMES[selectedUser.team as TeamId]}
+                  </p>
+                </div>
+              )}
 
               <div className="text-center space-y-2">
                 <h3 className="text-3xl font-black text-secondary uppercase tracking-tight">

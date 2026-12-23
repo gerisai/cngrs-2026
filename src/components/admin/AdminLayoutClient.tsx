@@ -12,6 +12,7 @@ import {
   MapPin,
   MessageCircle,
   ScanLine,
+  Shield,
   Users,
 } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
@@ -41,6 +42,7 @@ const iconMap: Record<string, React.ReactNode> = {
   Bell: <Bell size={20} />,
   MessageCircle: <MessageCircle size={20} />,
   ScanLine: <ScanLine size={20} />,
+  Shield: <Shield size={20} />,
 };
 
 export default function AdminLayoutClient({

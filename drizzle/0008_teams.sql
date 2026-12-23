@@ -1,0 +1,2 @@
+CREATE TYPE "public"."team" AS ENUM('abraham', 'david', 'elias', 'moises', 'jose', 'sara', 'daniel', 'ruth', 'esther', 'pablo', 'noe', 'isaac');--> statement-breakpoint
+ALTER TABLE "users" ADD COLUMN "team" "team";

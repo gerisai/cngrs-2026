@@ -185,9 +185,10 @@ export async function getSessionUser() {
 
     return {
       ...user,
-      // La habitación se revela hasta el check-in: antes ni siquiera se envía
+      // Habitación y equipo se revelan hasta el check-in: antes ni se envían
       roomId: user.checkedInAt ? user.roomId : null,
       room: user.checkedInAt ? user.room : null,
+      team: user.checkedInAt ? user.team : null,
       payments: userPayments,
       lastPayment: userPayments[0] || null,
     };

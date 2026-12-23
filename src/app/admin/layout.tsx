@@ -40,6 +40,11 @@ export default async function AdminLayout({ children }: AdminLayoutProps) {
       href: "/admin/rooms",
     },
     {
+      icon: "Shield",
+      label: "Equipos",
+      href: "/admin/teams",
+    },
+    {
       icon: "Building2",
       label: "Localidades",
       href: "/admin/localities",

@@ -1,13 +1,11 @@
 "use client";
 
-import { UserMinus, UserPlus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import * as React from "react";
 import { assignRoom, type getRoomsBoard } from "@/app/actions/rooms";
+import { MemberManager } from "@/components/admin/MemberManager";
 import { DashboardCard } from "@/components/dashboard/DashboardCard";
-import { Button } from "@/components/ui/Button";
 import { Drawer } from "@/components/ui/Drawer";
-import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { ROOM_TYPE_LABELS } from "@/lib/rooms";
 import { cn } from "@/lib/utils";
@@ -15,28 +13,11 @@ import { cn } from "@/lib/utils";
 type Board = Awaited<ReturnType<typeof getRoomsBoard>>;
 type Attendee = Board["attendees"][number];
 
-const MAX_RESULTS = 20;
-
-const searchKey = (value: string) =>
-  value
-    .normalize("NFD")
-    .replace(/\p{Diacritic}/gu, "")
-    .toLowerCase();
-
-const describe = (a: Attendee) =>
-  [
-    `${a.age} años`,
-    a.gender === "M" ? "Hombre" : a.gender === "F" ? "Mujer" : "Otro",
-    a.locality,
-    `Pago ${a.registrationStatus}`,
-  ].join(" • ");
-
 export function AdminRoomsClient({ rooms, attendees }: Board) {
   const router = useRouter();
   const [typeFilter, setTypeFilter] = React.useState("");
   const [availability, setAvailability] = React.useState("");
   const [selectedId, setSelectedId] = React.useState<number | null>(null);
-  const [search, setSearch] = React.useState("");
   const [error, setError] = React.useState("");
   const [isSaving, startSaving] = React.useTransition();
 
@@ -62,21 +43,8 @@ export function AdminRoomsClient({ rooms, attendees }: Board) {
   const selectedOccupants = selected ? (occupants.get(selected.id) ?? []) : [];
   const isFull = !!selected && selectedOccupants.length >= selected.capacity;
 
-  // Primero quienes no tienen habitación
-  const term = searchKey(search.trim());
-  const candidates = attendees
-    .filter(
-      (a) =>
-        a.roomId !== selectedId &&
-        searchKey(
-          `${a.firstName} ${a.lastName} ${a.phone} ${a.locality}`,
-        ).includes(term),
-    )
-    .sort((a, b) => Number(a.roomId !== null) - Number(b.roomId !== null));
-
   const openRoom = (id: number | null) => {
     setSelectedId(id);
-    setSearch("");
     setError("");
   };
 
@@ -202,102 +170,24 @@ export function AdminRoomsClient({ rooms, attendees }: Board) {
               </p>
             )}
 
-            <div className="space-y-3">
-              <h4 className="text-[10px] font-black text-primary uppercase tracking-[0.2em]">
-                Ocupantes
-              </h4>
-              {selectedOccupants.length === 0 && (
-                <p className="text-xs font-bold text-gray-400">
-                  Nadie asignado todavía.
-                </p>
-              )}
-              {selectedOccupants.map((a) => (
-                <AttendeeRow key={a.id} attendee={a}>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={isSaving}
-                    onClick={() => save(a.id, null)}
-                  >
-                    <UserMinus size={14} className="mr-1" /> Quitar
-                  </Button>
-                </AttendeeRow>
-              ))}
-            </div>
-
-            <div className="space-y-3">
-              <h4 className="text-[10px] font-black text-primary uppercase tracking-[0.2em]">
-                Agregar asistente
-              </h4>
-              {isFull ? (
-                <p className="text-xs font-bold text-amber-600">
-                  Habitación llena. Quita a alguien para agregar a otra persona.
-                </p>
-              ) : (
-                <>
-                  <Input
-                    aria-label="Buscar asistente"
-                    placeholder="Buscar por nombre, teléfono o localidad..."
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                  />
-                  {candidates.slice(0, MAX_RESULTS).map((a) => {
-                    const current = rooms.find((r) => r.id === a.roomId);
-                    return (
-                      <AttendeeRow
-                        key={a.id}
-                        attendee={a}
-                        note={current && `Está en ${current.name}`}
-                      >
-                        <Button
-                          variant={current ? "outline" : "primary"}
-                          size="sm"
-                          disabled={isSaving}
-                          onClick={() => save(a.id, selected.id)}
-                        >
-                          <UserPlus size={14} className="mr-1" />
-                          {current ? "Mover" : "Asignar"}
-                        </Button>
-                      </AttendeeRow>
-                    );
-                  })}
-                  <p className="text-[10px] font-bold text-gray-400">
-                    {candidates.length === 0
-                      ? "No hay resultados."
-                      : candidates.length > MAX_RESULTS &&
-                        `Mostrando ${MAX_RESULTS} de ${candidates.length}. Busca para ver a los demás.`}
-                  </p>
-                </>
-              )}
-            </div>
+            <MemberManager
+              key={selected.id}
+              attendees={attendees}
+              isMember={(a) => a.roomId === selected.id}
+              currentGroup={(a) => rooms.find((r) => r.id === a.roomId)?.name}
+              membersTitle="Ocupantes"
+              fullMessage={
+                isFull
+                  ? "Habitación llena. Quita a alguien para agregar a otra persona."
+                  : undefined
+              }
+              disabled={isSaving}
+              onAdd={(userId) => save(userId, selected.id)}
+              onRemove={(userId) => save(userId, null)}
+            />
           </div>
         )}
       </Drawer>
-    </div>
-  );
-}
-
-function AttendeeRow({
-  attendee,
-  note,
-  children,
-}: {
-  attendee: Attendee;
-  note?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="flex items-center justify-between gap-3 border border-gray-100 rounded-2xl p-3">
-      <div className="min-w-0">
-        <p className="text-xs font-bold text-secondary uppercase truncate">
-          {attendee.firstName} {attendee.lastName}
-        </p>
-        <p className="text-[10px] font-medium text-gray-400">
-          {describe(attendee)}
-        </p>
-        {note && <p className="text-[10px] font-bold text-amber-600">{note}</p>}
-      </div>
-      <div className="shrink-0">{children}</div>
     </div>
   );
 }

@@ -38,6 +38,7 @@ import {
   ModalHeader,
   ModalTitle,
 } from "@/components/ui/Modal";
+import { TeamBadge } from "@/components/ui/TeamBadge";
 import { cn } from "@/lib/utils";
 
 // Animation Variants
@@ -237,7 +238,7 @@ export function DashboardClient({
         <QRCodeSVG value={user.id} size={200} ref={qrRef} />
       </div>
 
-      <header className="mb-8 md:mb-12">
+      <header className="mb-8 md:mb-12 flex flex-col md:flex-row items-center justify-between gap-4">
         <div className="text-center md:text-left">
           <p className="text-[10px] font-black text-primary uppercase tracking-[0.3em] mb-1">
             Panel de Control
@@ -246,6 +247,7 @@ export function DashboardClient({
             Hola, <span className="text-primary">{user.firstName}</span>
           </h1>
         </div>
+        {user.team && <TeamBadge team={user.team} className="h-24 w-24" />}
       </header>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8">

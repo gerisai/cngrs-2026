@@ -57,6 +57,13 @@
       "when": 1798003689943,
       "tag": "0007_seed_rooms",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798032531990,
+      "tag": "0008_teams",
+      "breakpoints": true
     }
   ]
 }

@@ -11,6 +11,7 @@ import {
   timestamp,
   uuid,
 } from "drizzle-orm/pg-core";
+import { TEAM_IDS } from "../lib/teams";
 
 // Enums
 export const statusEnum = pgEnum("registration_status", [
@@ -50,6 +51,8 @@ export const roomTypeEnum = pgEnum("room_type", [
   "modulo_ejecutivo",
 ]);
 
+export const teamEnum = pgEnum("team", TEAM_IDS);
+
 // Tables
 export const rooms = pgTable("rooms", {
   id: serial("id").primaryKey(),
@@ -81,6 +84,7 @@ export const users = pgTable("users", {
   roomId: integer("room_id").references(() => rooms.id, {
     onDelete: "set null",
   }), // null = sin habitación asignada
+  team: teamEnum("team"), // null = sin equipo
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 

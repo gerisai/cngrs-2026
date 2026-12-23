@@ -7,6 +7,7 @@ import {
   MapPin,
   Phone,
   Save,
+  Shield,
   ShieldCheck,
   User as UserIcon,
 } from "lucide-react";
@@ -14,6 +15,8 @@ import * as React from "react";
 import { DashboardCard } from "@/components/dashboard/DashboardCard";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
+import { TeamBadge } from "@/components/ui/TeamBadge";
+import { TEAM_NAMES, type TeamId } from "@/lib/teams";
 
 interface ProfileClientProps {
   user: any;
@@ -69,6 +72,9 @@ export function ProfileClient({ user }: ProfileClientProps) {
                   </span>
                 )}
               </div>
+              {user.team && (
+                <TeamBadge team={user.team} className="h-28 w-28 mb-4" />
+              )}
               <h2 className="text-2xl font-black uppercase tracking-tighter">
                 {user.firstName} {user.lastName}
               </h2>
@@ -112,6 +118,17 @@ export function ProfileClient({ user }: ProfileClientProps) {
                 value={
                   user.checkedInAt
                     ? (user.room?.name ?? "Sin asignar")
+                    : "Disponible al hacer check-in"
+                }
+              />
+              <ProfileStaticItem
+                icon={<Shield size={14} />}
+                label="Equipo"
+                value={
+                  user.checkedInAt
+                    ? user.team
+                      ? TEAM_NAMES[user.team as TeamId]
+                      : "Sin asignar"
                     : "Disponible al hacer check-in"
                 }
               />

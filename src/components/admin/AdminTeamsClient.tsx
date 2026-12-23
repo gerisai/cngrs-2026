@@ -1,0 +1,115 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import * as React from "react";
+import { assignTeam, type getTeamsBoard } from "@/app/actions/teams";
+import { MemberManager } from "@/components/admin/MemberManager";
+import { DashboardCard } from "@/components/dashboard/DashboardCard";
+import { Drawer } from "@/components/ui/Drawer";
+import { TeamBadge } from "@/components/ui/TeamBadge";
+import { TEAM_IDS, TEAM_NAMES, type TeamId } from "@/lib/teams";
+
+type Attendee = Awaited<ReturnType<typeof getTeamsBoard>>[number];
+
+export function AdminTeamsClient({ attendees }: { attendees: Attendee[] }) {
+  const router = useRouter();
+  const [selected, setSelected] = React.useState<TeamId | null>(null);
+  const [error, setError] = React.useState("");
+  const [isSaving, startSaving] = React.useTransition();
+
+  const assigned = attendees.filter((a) => a.team !== null).length;
+
+  const openTeam = (team: TeamId | null) => {
+    setSelected(team);
+    setError("");
+  };
+
+  const save = (userId: string, team: TeamId | null) => {
+    setError("");
+    startSaving(async () => {
+      const result = await assignTeam(userId, team);
+      if (!result.success) setError(result.error);
+      router.refresh();
+    });
+  };
+
+  return (
+    <div className="p-4 sm:p-8 space-y-8">
+      <header>
+        <p className="text-[10px] font-black text-primary uppercase tracking-[0.3em] mb-1">
+          Dinámicas
+        </p>
+        <h1 className="text-3xl md:text-4xl font-black text-secondary uppercase tracking-tighter">
+          Asignación de <span className="text-primary">Equipos</span>
+        </h1>
+      </header>
+
+      <DashboardCard>
+        <p aria-live="polite" className="mb-8 text-sm font-bold text-gray-500">
+          <span className="text-secondary">{assigned}</span> asignados •{" "}
+          <span className="text-secondary">{attendees.length - assigned}</span>{" "}
+          sin equipo
+        </p>
+
+        <div className="grid gap-4 grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          {TEAM_IDS.map((team) => {
+            const members = attendees.filter((a) => a.team === team);
+            const men = members.filter((a) => a.gender === "M").length;
+            const women = members.filter((a) => a.gender === "F").length;
+            return (
+              <button
+                key={team}
+                type="button"
+                onClick={() => openTeam(team)}
+                className="flex flex-col items-center text-center border border-gray-100 rounded-2xl p-5 hover:border-primary/40 hover:shadow-lg transition-all cursor-pointer"
+              >
+                <TeamBadge team={team} className="h-24 w-24" />
+                <p className="text-sm font-black text-secondary uppercase mt-3">
+                  {TEAM_NAMES[team]}
+                </p>
+                <p className="text-xs font-bold text-gray-500 mt-1">
+                  {members.length} integrantes
+                </p>
+                <p className="text-[10px] font-bold text-gray-400">
+                  {men} hombres • {women} mujeres
+                </p>
+              </button>
+            );
+          })}
+        </div>
+      </DashboardCard>
+
+      <Drawer
+        isOpen={!!selected}
+        onClose={() => openTeam(null)}
+        title={selected && `Equipo ${TEAM_NAMES[selected]}`}
+      >
+        {selected && (
+          <div className="space-y-8">
+            <TeamBadge team={selected} className="h-40 w-40 mx-auto" />
+
+            {error && (
+              <p
+                role="alert"
+                className="p-3 bg-red-50 border border-red-100 text-red-600 text-xs font-bold rounded-xl"
+              >
+                {error}
+              </p>
+            )}
+
+            <MemberManager
+              key={selected}
+              attendees={attendees}
+              isMember={(a) => a.team === selected}
+              currentGroup={(a) => (a.team ? TEAM_NAMES[a.team] : undefined)}
+              membersTitle="Integrantes"
+              disabled={isSaving}
+              onAdd={(userId) => save(userId, selected)}
+              onRemove={(userId) => save(userId, null)}
+            />
+          </div>
+        )}
+      </Drawer>
+    </div>
+  );
+}
