@@ -1,6 +1,7 @@
 import { and, isNotNull, ne } from "drizzle-orm";
 import { db } from "@/db";
 import { payments } from "@/db/schema";
+import { totalWithStripeFee } from "@/lib/stripe-fee";
 
 // Por cada pago cuyo identificador se repite, a quién pertenecen los otros.
 // Los rechazados no cuentan: volver a subir ese comprobante es válido.
@@ -27,11 +28,18 @@ async function findDuplicates() {
   return duplicates;
 }
 
-/** Agrega `duplicateOf` a cada pago (vacío si su identificador es único). */
-export async function duplicateMarker() {
-  const duplicates = await findDuplicates();
-  return <T extends { id: number }>(payment: T) => ({
+/**
+ * Agrega a cada pago los datos de sus marcadores: `duplicateOf` (vacío si su
+ * identificador es único) y `amountWithFee` (el monto con comisión de Stripe).
+ */
+export async function receiptMarker() {
+  const [duplicates, config] = await Promise.all([
+    findDuplicates(),
+    db.query.settings.findFirst(),
+  ]);
+  return <T extends { id: number; amount: number }>(payment: T) => ({
     ...payment,
+    amountWithFee: totalWithStripeFee(payment.amount, config),
     duplicateOf: duplicates.get(payment.id) ?? [],
   });
 }

@@ -25,7 +25,11 @@ import { AttendeePaymentsSection } from "@/components/admin/users/AttendeePaymen
 import { EditAttendeeModal } from "@/components/admin/users/EditAttendeeModal";
 import type { Localities } from "@/components/auth/register/types";
 import { DashboardCard } from "@/components/dashboard/DashboardCard";
-import { ReceiptSummaryBadge } from "@/components/admin/ReceiptBadge";
+import {
+  matchesReceiptFilter,
+  RECEIPT_FILTERS,
+  ReceiptSummaryBadge,
+} from "@/components/admin/ReceiptBadge";
 import { Button } from "@/components/ui/Button";
 import { Drawer } from "@/components/ui/Drawer";
 import { Input } from "@/components/ui/Input";
@@ -43,6 +47,20 @@ interface AdminUsersClientProps {
   initialUsers: any[];
   localities: Localities;
 }
+
+// Estado y localidad son texto libre: se agrupan sin acentos ni mayúsculas
+const placeKey = (value: string) =>
+  value
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .trim()
+    .toLowerCase();
+
+/** Opciones únicas ordenadas a partir de pares [valor, etiqueta]. */
+const toOptions = (entries: [string, string][]) =>
+  [...new Map(entries)]
+    .map(([value, label]) => ({ value, label }))
+    .sort((a, b) => a.label.localeCompare(b.label, "es"));
 
 export function AdminUsersClient({
   initialUsers,
@@ -69,6 +87,9 @@ export function AdminUsersClient({
       ? status
       : "";
   });
+  const [stateFilter, setStateFilter] = React.useState("");
+  const [localityFilter, setLocalityFilter] = React.useState("");
+  const [receiptFilter, setReceiptFilter] = React.useState("");
   const PAGE_SIZE = 20;
   const [page, setPage] = React.useState(1);
 
@@ -81,13 +102,39 @@ export function AdminUsersClient({
     }
   }, [searchParams, initialUsers]);
 
+  // Incluye el estado: hay localidades con el mismo nombre en estados distintos
+  const localityKey = (u: { state: string; locality: string }) =>
+    `${placeKey(u.state)}|${placeKey(u.locality)}`;
+  const stateOptions = toOptions(
+    initialUsers.map((u) => [placeKey(u.state), u.state.trim()]),
+  );
+  const localityOptions = toOptions(
+    initialUsers
+      .filter((u) => !stateFilter || placeKey(u.state) === stateFilter)
+      .map((u) => [
+        localityKey(u),
+        stateFilter
+          ? u.locality.trim()
+          : `${u.locality.trim()} (${u.state.trim()})`,
+      ]),
+  );
+
   const filteredUsers = initialUsers.filter(
     (u) =>
       (!statusFilter || u.registrationStatus === statusFilter) &&
+      (!stateFilter || placeKey(u.state) === stateFilter) &&
+      (!localityFilter || localityKey(u) === localityFilter) &&
+      matchesReceiptFilter(u.payments ?? [], receiptFilter) &&
       (u.firstName.toLowerCase().includes(searchTerm.toLowerCase()) ||
         u.lastName.toLowerCase().includes(searchTerm.toLowerCase()) ||
         u.phone.includes(searchTerm)),
   );
+
+  // Solo pagos validados, igual que en el Excel
+  const filteredPaid = filteredUsers
+    .flatMap((u) => u.payments ?? [])
+    .filter((p) => p.status === "completado")
+    .reduce((sum, p) => sum + p.amount, 0);
 
   const totalPages = Math.max(1, Math.ceil(filteredUsers.length / PAGE_SIZE));
   const currentPage = Math.min(page, totalPages);
@@ -314,7 +361,7 @@ export function AdminUsersClient({
       </header>
 
       <DashboardCard>
-        <div className="mb-8 flex flex-col sm:flex-row gap-4 sm:items-end">
+        <div className="mb-8 space-y-4">
           <Input
             placeholder="Buscar por nombre o teléfono..."
             value={searchTerm}
@@ -324,8 +371,9 @@ export function AdminUsersClient({
             }}
             className="max-w-md"
           />
-          <div className="sm:w-56">
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <Select
+              aria-label="Filtrar por estatus"
               options={[
                 { value: "", label: "Todos los estatus" },
                 { value: "pendiente", label: "Pendiente" },
@@ -338,7 +386,51 @@ export function AdminUsersClient({
                 setPage(1);
               }}
             />
+            <Select
+              aria-label="Filtrar por estado"
+              options={[
+                { value: "", label: "Todos los estados" },
+                ...stateOptions,
+              ]}
+              value={stateFilter}
+              onChange={(e) => {
+                setStateFilter(e.target.value);
+                setLocalityFilter("");
+                setPage(1);
+              }}
+            />
+            <Select
+              aria-label="Filtrar por localidad"
+              options={[
+                { value: "", label: "Todas las localidades" },
+                ...localityOptions,
+              ]}
+              value={localityFilter}
+              onChange={(e) => {
+                setLocalityFilter(e.target.value);
+                setPage(1);
+              }}
+            />
+            <Select
+              aria-label="Filtrar por comprobante"
+              options={[
+                { value: "", label: "Todos los comprobantes" },
+                ...RECEIPT_FILTERS,
+              ]}
+              value={receiptFilter}
+              onChange={(e) => {
+                setReceiptFilter(e.target.value);
+                setPage(1);
+              }}
+            />
           </div>
+          <p aria-live="polite" className="text-sm font-bold text-gray-500">
+            <span className="text-secondary">{filteredUsers.length}</span> de{" "}
+            {initialUsers.length} asistentes • Total pagado:{" "}
+            <span className="text-secondary">
+              ${filteredPaid.toLocaleString("es-MX")} MXN
+            </span>
+          </p>
         </div>
 
         <div className="overflow-x-auto">

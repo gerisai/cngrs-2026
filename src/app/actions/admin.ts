@@ -14,7 +14,7 @@ import {
 } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db";
-import { duplicateMarker } from "@/lib/receipt-duplicates";
+import { receiptMarker } from "@/lib/receipt-duplicates";
 import { requireAdmin } from "@/lib/admin-auth";
 import {
   getRequiredAmount,
@@ -188,7 +188,7 @@ export async function getUsers() {
     },
     orderBy: [desc(users.createdAt)],
   });
-  const mark = await duplicateMarker();
+  const mark = await receiptMarker();
   return attendees.map((user) => ({
     ...user,
     payments: user.payments.map(mark),
@@ -329,7 +329,7 @@ export async function getPendingPayments() {
     },
     orderBy: [desc(payments.createdAt)],
   });
-  return pending.map(await duplicateMarker());
+  return pending.map(await receiptMarker());
 }
 
 export async function getRejectedPayments() {
