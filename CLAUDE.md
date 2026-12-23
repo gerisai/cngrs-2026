@@ -39,7 +39,7 @@ All data mutations go through **Server Actions** in `src/app/actions/`. Pages ar
 
 ### Key Architectural Decisions
 
-**Authentication**: Cookie-based sessions only. The `user_session` cookie holds the user's UUID and an expiry, signed with HMAC (`src/lib/session.ts`); always set and read it through that module. Server actions take the user's identity from the session, never from a client argument. `getSessionUser()` in `auth.ts` returns the full user object without the password hash. There is no middleware protecting routes — the dashboard layout checks the session server-side and redirects if needed.
+**Authentication**: Cookie-based sessions only. The `user_session` cookie holds the user's UUID and an expiry, signed with HMAC (`src/lib/session.ts`). The signature covers the password hash, so changing or resetting a password ends that user's other sessions; always set and read it through that module. Server actions take the user's identity from the session, never from a client argument. `getSessionUser()` in `auth.ts` returns the full user object without the password hash. There is no middleware protecting routes — the dashboard layout checks the session server-side and redirects if needed.
 
 **Roles**: Two roles — `admin` and `user`. Admins are stored in the same `users` table with `role = 'admin'`. The dashboard layout redirects admins to `/admin/dashboard`.
 

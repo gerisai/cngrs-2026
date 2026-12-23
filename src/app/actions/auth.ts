@@ -14,7 +14,11 @@ import {
   validateRegistration,
 } from "@/lib/registration";
 import { scanReceipt } from "@/lib/receipt-scan";
-import { readSessionUserId, setSessionCookie } from "@/lib/session";
+import {
+  readSession,
+  readSessionUserId,
+  setSessionCookie,
+} from "@/lib/session";
 import { notifyAdmin } from "@/lib/telegram";
 import {
   uploadFile,
@@ -311,10 +315,11 @@ export async function changePassword(
   newPassword: string,
 ) {
   try {
-    const userId = await readSessionUserId();
-    if (!userId) {
+    const session = await readSession();
+    if (!session) {
       return { success: false, error: "Tu sesión expiró. Vuelve a entrar." };
     }
+    const { userId, remember } = session;
 
     const user = await db.query.users.findFirst({
       where: eq(users.id, userId),
@@ -353,6 +358,9 @@ export async function changePassword(
         passwordResetRequired: false,
       })
       .where(eq(users.id, userId));
+
+    // El hash nuevo invalida todas las sesiones; ésta se renueva
+    await setSessionCookie(userId, remember);
 
     revalidatePath("/dashboard");
     revalidatePath("/dashboard/profile");
