@@ -14,5 +14,5 @@ export default async function ChangePasswordPage() {
     redirect("/dashboard");
   }
 
-  return <ChangePasswordClient userId={user.id} />;
+  return <ChangePasswordClient />;
 }

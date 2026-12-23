@@ -8,13 +8,7 @@ import { changePassword } from "@/app/actions/auth";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 
-interface ChangePasswordClientProps {
-  userId: string;
-}
-
-export default function ChangePasswordClient({
-  userId,
-}: ChangePasswordClientProps) {
+export default function ChangePasswordClient() {
   const router = useRouter();
   const [currentPassword, setCurrentPassword] = React.useState("");
   const [newPassword, setNewPassword] = React.useState("");
@@ -41,7 +35,7 @@ export default function ChangePasswordClient({
 
     setIsLoading(true);
 
-    const result = await changePassword(userId, currentPassword, newPassword);
+    const result = await changePassword(currentPassword, newPassword);
 
     if (result.success) {
       setSuccess(true);

@@ -131,10 +131,7 @@ export function DashboardClient({
     }
     setIsProcessing(true);
     if (balanceMethod === "tarjeta") {
-      const result = await createCheckoutSessionForBalance(
-        user.id,
-        paymentAmount,
-      );
+      const result = await createCheckoutSessionForBalance(paymentAmount);
       if (result.success && result.url) {
         window.location.href = result.url;
       } else {
@@ -152,7 +149,6 @@ export function DashboardClient({
       formData.append("method", balanceMethod);
 
       const result = await uploadManualPaymentProof(
-        user.id,
         paymentAmount,
         formData,
       );

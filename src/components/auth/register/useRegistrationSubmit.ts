@@ -1,6 +1,6 @@
 import { useRouter } from "next/navigation";
 import * as React from "react";
-import { registerUser, setRegistrationSession } from "@/app/actions/auth";
+import { registerUser } from "@/app/actions/auth";
 import {
   completeCardRegistration,
   createCheckoutSession,
@@ -76,7 +76,6 @@ export function useRegistrationSubmit({
 
     // 3. Redirigir a Stripe
     const result = await createCheckoutSession(
-      null,
       formData.tipoPago as "completo" | "inscripcion",
       stripeSessionId,
       `${formData.nombre} ${formData.apellido}`.trim(),
@@ -131,7 +130,6 @@ export function useRegistrationSubmit({
 
       if (result.success && result.userId) {
         clearRegStorage();
-        await setRegistrationSession(result.userId);
         setStep(9);
       } else {
         alert(result.error || "Hubo un error al procesar tu registro");

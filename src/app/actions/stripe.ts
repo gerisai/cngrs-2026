@@ -7,7 +7,6 @@ import { db } from "@/db";
 import { ADULT_COMPANION_LIMIT, REGULAR_LIMIT } from "@/lib/capacity";
 import { payments, pendingRegistrations, users } from "@/db/schema";
 import { revalidatePath } from "next/cache";
-import { cookies } from "next/headers";
 import { after } from "next/server";
 import {
   checkCapacity,
@@ -17,13 +16,14 @@ import {
   validateRegistration,
 } from "@/lib/registration";
 import { scanReceipt } from "@/lib/receipt-scan";
+import { readSessionUserId, setSessionCookie } from "@/lib/session";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY || "", {
   apiVersion: "2024-12-18.acacia" as any,
 });
 
+// Sólo para el registro: el saldo pendiente usa createCheckoutSessionForBalance.
 export async function createCheckoutSession(
-  userId: string | null,
   type: "completo" | "inscripcion",
   sessionId?: string,
   userName?: string,
@@ -38,7 +38,7 @@ export async function createCheckoutSession(
       throw new Error("NEXT_PUBLIC_APP_URL no está configurada en el servidor");
     }
 
-    if (!userId && age !== undefined) {
+    if (age !== undefined) {
       if (age > 29) {
         const { getAdultCompanionCount } = await import("@/app/actions/ocr");
         const adultCount = await getAdultCompanionCount();
@@ -92,17 +92,13 @@ export async function createCheckoutSession(
         },
       ],
       mode: "payment",
-      success_url: userId
-        ? `${process.env.NEXT_PUBLIC_APP_URL}/dashboard?payment=success&session_id={CHECKOUT_SESSION_ID}`
-        : `${process.env.NEXT_PUBLIC_APP_URL}/auth/register?stripe=success&session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: userId
-        ? `${process.env.NEXT_PUBLIC_APP_URL}/dashboard?payment=cancel`
-        : `${process.env.NEXT_PUBLIC_APP_URL}/auth/register?stripe=cancel`,
+      success_url: `${process.env.NEXT_PUBLIC_APP_URL}/auth/register?stripe=success&session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${process.env.NEXT_PUBLIC_APP_URL}/auth/register?stripe=cancel`,
       metadata: {
-        userId: userId || "registration_pending",
+        userId: "registration_pending",
         paymentType: type,
         baseAmount: String(basePrice),
-        isNewRegistration: userId ? "false" : "true",
+        isNewRegistration: "true",
         ...(sessionId && { sessionId }),
       },
     });
@@ -212,14 +208,7 @@ export async function completeCardRegistration(checkoutSessionId: string) {
     const result = await finalizeCardRegistration(session);
     if (!result.ok) return { success: false, error: result.error };
 
-    const cookieStore = await cookies();
-    cookieStore.set("user_session", result.userId, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
-      maxAge: undefined,
-      path: "/",
-    });
+    await setSessionCookie(result.userId);
 
     revalidatePath("/dashboard");
     return { success: true, userId: result.userId };
@@ -233,11 +222,13 @@ export async function completeCardRegistration(checkoutSessionId: string) {
   }
 }
 
-export async function createCheckoutSessionForBalance(
-  userId: string,
-  amount: number,
-) {
+export async function createCheckoutSessionForBalance(amount: number) {
   try {
+    const userId = await readSessionUserId();
+    if (!userId) {
+      throw new Error("Tu sesión expiró. Vuelve a entrar.");
+    }
+
     if (!process.env.STRIPE_SECRET_KEY) {
       throw new Error("STRIPE_SECRET_KEY no está configurada");
     }
@@ -313,11 +304,15 @@ export async function createCheckoutSessionForBalance(
 }
 
 export async function uploadManualPaymentProof(
-  userId: string,
   amount: number,
   formData: FormData,
 ) {
   try {
+    const userId = await readSessionUserId();
+    if (!userId) {
+      return { success: false, error: "Tu sesión expiró. Vuelve a entrar." };
+    }
+
     const file = formData.get("file") as File;
     const method = formData.get("method") as "transferencia" | "efectivo";
 

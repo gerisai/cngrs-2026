@@ -14,6 +14,7 @@ import {
   validateRegistration,
 } from "@/lib/registration";
 import { scanReceipt } from "@/lib/receipt-scan";
+import { readSessionUserId, setSessionCookie } from "@/lib/session";
 import { notifyAdmin } from "@/lib/telegram";
 import {
   uploadFile,
@@ -42,19 +43,7 @@ export async function loginUser(formData: FormData) {
       return { success: false, error: "Credenciales inválidas" };
     }
 
-    const cookieStore = await cookies();
-
-    // Si rememberMe está activado: 30 días
-    // Si no: solo para esta sesión del navegador (se elimina al cerrar)
-    const maxAge = rememberMe ? 60 * 60 * 24 * 30 : undefined;
-
-    cookieStore.set("user_session", user.id, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
-      maxAge: maxAge,
-      path: "/",
-    });
+    await setSessionCookie(user.id, rememberMe);
 
     const isAdmin = user.role === "admin";
 
@@ -132,14 +121,7 @@ export async function registerUser(formData: FormData) {
 
     if (sessionId) await confirmTemporaryFiles(sessionId);
 
-    const cookieStore = await cookies();
-    cookieStore.set("user_session", userId, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
-      maxAge: 60 * 60 * 24 * 7,
-      path: "/",
-    });
+    await setSessionCookie(userId);
 
     revalidatePath("/admin/users");
     return { success: true, userId };
@@ -173,78 +155,9 @@ export async function registerUser(formData: FormData) {
   }
 }
 
-// Settear cookie de sesión para un usuario ya registrado (post-Stripe)
-export async function setRegistrationSession(userId: string) {
-  try {
-    const user = await db.query.users.findFirst({
-      where: eq(users.id, userId),
-    });
-    if (!user) return { success: false, error: "Usuario no encontrado" };
-
-    const cookieStore = await cookies();
-    cookieStore.set("user_session", userId, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
-      maxAge: undefined,
-      path: "/",
-    });
-
-    return { success: true };
-  } catch (error) {
-    console.error("Error al crear sesión:", error);
-    return { success: false, error: "Error al crear sesión" };
-  }
-}
-
-// Subir comprobante de pago para usuario que regresa (transfer/efectivo)
-export async function submitRegistrationProof(
-  userId: string,
-  amount: number,
-  formData: FormData,
-) {
-  try {
-    const file = formData.get("file") as File;
-    const method = formData.get("method") as "transferencia" | "efectivo";
-    const type = formData.get("type") as string;
-
-    if (!file) return { success: false, error: "No se encontró el archivo" };
-
-    const url = await uploadFile(file, "Pagos");
-
-    await db.insert(payments).values({
-      userId,
-      amount,
-      type: type || "inscripcion",
-      method,
-      status: "revision",
-      proofUrl: url,
-    });
-    after(() => scanReceipt(url));
-
-    // Settear cookie de sesión (solo para esta sesión del navegador)
-    const cookieStore = await cookies();
-    cookieStore.set("user_session", userId, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
-      maxAge: undefined,
-      path: "/",
-    });
-
-    revalidatePath("/admin/payments");
-    revalidatePath("/dashboard");
-    return { success: true };
-  } catch (error) {
-    console.error("Error al subir comprobante:", error);
-    return { success: false, error: "No se pudo procesar el comprobante" };
-  }
-}
-
 export async function getSessionUser() {
   try {
-    const cookieStore = await cookies();
-    const userId = cookieStore.get("user_session")?.value;
+    const userId = await readSessionUserId();
 
     if (!userId) return null;
 
@@ -394,11 +307,15 @@ export async function getCartaResponsivaTemplate() {
 
 // --- PASSWORD CHANGE MANAGEMENT ---
 export async function changePassword(
-  userId: string,
   currentPassword: string,
   newPassword: string,
 ) {
   try {
+    const userId = await readSessionUserId();
+    if (!userId) {
+      return { success: false, error: "Tu sesión expiró. Vuelve a entrar." };
+    }
+
     const user = await db.query.users.findFirst({
       where: eq(users.id, userId),
     });

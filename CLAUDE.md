@@ -24,6 +24,7 @@ There are no automated tests in this project.
 
 Required in `.env`:
 - `DATABASE_URL` — Neon PostgreSQL connection string
+- `SESSION_SECRET` — signs the session cookie (32+ random characters; login fails without it)
 - `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME`, `R2_PUBLIC_DOMAIN` — Cloudflare R2 storage
 - `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` — Stripe payments
 - `NEXT_PUBLIC_APP_URL` — Public base URL (used for Stripe redirect URLs)
@@ -38,7 +39,7 @@ All data mutations go through **Server Actions** in `src/app/actions/`. Pages ar
 
 ### Key Architectural Decisions
 
-**Authentication**: Cookie-based sessions only. The `user_session` cookie holds the user's UUID directly (no JWT). `getSessionUser()` in `auth.ts` reads this cookie and returns the full user object. There is no middleware protecting routes — the dashboard layout checks the session server-side and redirects if needed.
+**Authentication**: Cookie-based sessions only. The `user_session` cookie holds the user's UUID and an expiry, signed with HMAC (`src/lib/session.ts`); always set and read it through that module. Server actions take the user's identity from the session, never from a client argument. `getSessionUser()` in `auth.ts` returns the full user object without the password hash. There is no middleware protecting routes — the dashboard layout checks the session server-side and redirects if needed.
 
 **Roles**: Two roles — `admin` and `user`. Admins are stored in the same `users` table with `role = 'admin'`. The dashboard layout redirects admins to `/admin/dashboard`.
 
