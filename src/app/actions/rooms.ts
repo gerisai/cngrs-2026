@@ -1,12 +1,15 @@
 "use server";
 
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db";
 import { rooms, users } from "@/db/schema";
 import { requireAdmin } from "@/lib/admin-auth";
+import { fitsRoom, type RoomRestriction } from "@/lib/rooms";
 
 type Result = { success: true } | { success: false; error: string };
+
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 export async function getRoomsBoard() {
   await requireAdmin();
@@ -24,6 +27,7 @@ export async function getRoomsBoard() {
         locality: true,
         registrationStatus: true,
         roomId: true,
+        roomGroupId: true,
       },
       orderBy: [asc(users.firstName), asc(users.lastName)],
     }),
@@ -31,31 +35,47 @@ export async function getRoomsBoard() {
   return { rooms: roomList, attendees };
 }
 
-// Asigna, mueve o (con roomId null) libera a un asistente. El cambio y su
-// entrada en la bitácora son una sola sentencia.
+// Asigna, mueve o (con roomId null) libera a un asistente, junto con quienes
+// pidieron quedarse con él. El cambio y su bitácora son una sola sentencia.
 export async function assignRoom(
   userId: string,
   roomId: number | null,
 ): Promise<Result> {
   const admin = await requireAdmin();
 
-  // Sin cupo o sin cambio, el UPDATE no toca filas
-  const hasSpace =
+  // Sin cupo para todos o mezclando hombres y mujeres, el UPDATE no toca filas
+  const others = sql`SELECT gender FROM users WHERE room_id = ${roomId} AND id NOT IN (SELECT id FROM movers)`;
+  const canEnter =
     roomId === null
       ? sql`TRUE`
-      : sql`(SELECT COUNT(*) FROM users WHERE room_id = ${roomId}) < (SELECT capacity FROM rooms WHERE id = ${roomId})`;
+      : sql`(SELECT COUNT(*) FROM (${others}) o) + (SELECT COUNT(*) FROM movers) <= (SELECT capacity FROM rooms WHERE id = ${roomId})
+        AND EXISTS (
+          SELECT 1 FROM rooms
+          WHERE id = ${roomId}
+            AND (restriction IS NULL OR NOT EXISTS (
+              SELECT 1 FROM movers WHERE gender::text <> rooms.restriction::text
+            ))
+        )
+        AND NOT (
+          'M' IN (SELECT gender::text FROM movers UNION ALL SELECT gender::text FROM (${others}) o)
+          AND 'F' IN (SELECT gender::text FROM movers UNION ALL SELECT gender::text FROM (${others}) o)
+        )`;
   const move = sql`
-    WITH previous AS (
-      SELECT id, room_id FROM users
+    WITH target AS (
+      SELECT id, room_group_id FROM users
       WHERE ${and(eq(users.id, userId), eq(users.role, "user"))}
-      FOR UPDATE
+    ), movers AS (
+      SELECT u.id, u.room_id, u.gender FROM users u, target
+      WHERE u.role = 'user'
+        AND (u.id = target.id OR u.room_group_id = target.room_group_id)
+      FOR UPDATE OF u
     ), moved AS (
       UPDATE users SET room_id = ${roomId}::integer
-      FROM previous
-      WHERE users.id = previous.id
-        AND previous.room_id IS DISTINCT FROM ${roomId}::integer
-        AND ${hasSpace}
-      RETURNING users.id, previous.room_id AS from_room
+      FROM movers
+      WHERE users.id = movers.id
+        AND movers.room_id IS DISTINCT FROM ${roomId}::integer
+        AND ${canEnter}
+      RETURNING users.id, movers.room_id AS from_room
     )
     INSERT INTO admin_audit_log (admin_id, user_id, entity, entity_id, action, changes)
     SELECT ${admin.id}::uuid, id, 'user', id::text, 'update',
@@ -72,14 +92,8 @@ export async function assignRoom(
     ]);
 
     if (result.rows.length === 0) {
-      const current = await db.query.users.findFirst({
-        where: and(eq(users.id, userId), eq(users.role, "user")),
-        columns: { roomId: true },
-      });
-      if (!current)
-        return { success: false, error: "Asistente no encontrado." };
-      if (current.roomId !== roomId)
-        return { success: false, error: "La habitación ya está llena." };
+      const failure = await explainFailure(userId, roomId);
+      if (failure) return { success: false, error: failure };
     }
   } catch (error) {
     console.error("Error al asignar habitación:", error);
@@ -88,5 +102,151 @@ export async function assignRoom(
 
   revalidatePath("/admin/rooms");
   revalidatePath("/admin/users");
+  return { success: true };
+}
+
+// Por qué no se movió nadie; undefined si ya estaban donde se pidió
+async function explainFailure(userId: string, roomId: number | null) {
+  const current = await db.query.users.findFirst({
+    where: and(eq(users.id, userId), eq(users.role, "user")),
+    columns: { id: true, roomGroupId: true },
+  });
+  if (!current) return "Asistente no encontrado.";
+
+  const movers = await db.query.users.findMany({
+    where: current.roomGroupId
+      ? eq(users.roomGroupId, current.roomGroupId)
+      : eq(users.id, userId),
+    columns: { id: true, roomId: true, gender: true },
+  });
+  if (movers.every((m) => m.roomId === roomId) || roomId === null) return;
+
+  const room = await db.query.rooms.findFirst({ where: eq(rooms.id, roomId) });
+  if (!room) return "Habitación no encontrada.";
+
+  const occupants = await db.query.users.findMany({
+    where: eq(users.roomId, roomId),
+    columns: { id: true, gender: true },
+  });
+  const genders = occupants
+    .filter((o) => !movers.some((m) => m.id === o.id))
+    .map((o) => o.gender);
+  if (!movers.every((m) => fitsRoom(m.gender, room.restriction, genders))) {
+    return "No puede haber hombres y mujeres en la misma habitación.";
+  }
+  return movers.length > 1
+    ? `No hay lugar para las ${movers.length} personas que van juntas.`
+    : "La habitación ya está llena.";
+}
+
+// Crea, edita o (con menos de dos personas) elimina una petición de quedarse
+// juntos. No mueve a nadie de habitación.
+export async function saveRoommateRequest(
+  groupId: string | null,
+  userIds: string[],
+): Promise<Result> {
+  const admin = await requireAdmin();
+
+  const ids = [...new Set(userIds)];
+  if (![...ids, ...(groupId ? [groupId] : [])].every((id) => UUID.test(id))) {
+    return { success: false, error: "Datos no válidos." };
+  }
+
+  try {
+    const members = ids.length
+      ? await db.query.users.findMany({
+          where: and(inArray(users.id, ids), eq(users.role, "user")),
+          columns: { gender: true },
+        })
+      : [];
+    if (members.length !== ids.length) {
+      return { success: false, error: "Asistente no encontrado." };
+    }
+    const genders = new Set(members.map((m) => m.gender));
+    if (genders.has("M") && genders.has("F")) {
+      return {
+        success: false,
+        error: "Hombres y mujeres no pueden compartir habitación.",
+      };
+    }
+
+    const keep = ids.length > 1 ? ids : [];
+    const nextId = groupId ?? crypto.randomUUID();
+    const joins = keep.length ? inArray(users.id, keep) : sql`FALSE`;
+    const leaves = groupId ? eq(users.roomGroupId, groupId) : sql`FALSE`;
+
+    // Las peticiones de las que alguien salió y quedaron con una sola persona
+    // también se deshacen
+    await db.batch([
+      db.execute(sql`
+        WITH previous AS (
+          SELECT id, room_group_id FROM users
+          WHERE ${joins} OR ${leaves}
+          FOR UPDATE
+        ), changed AS (
+          UPDATE users
+          SET room_group_id = CASE WHEN ${joins} THEN ${nextId}::uuid END
+          FROM previous
+          WHERE users.id = previous.id
+          RETURNING users.id, previous.room_group_id AS from_group, users.room_group_id AS to_group
+        )
+        INSERT INTO admin_audit_log (admin_id, user_id, entity, entity_id, action, changes)
+        SELECT ${admin.id}::uuid, id, 'user', id::text, 'update',
+          jsonb_build_object('roomGroupId', jsonb_build_object('from', from_group, 'to', to_group))
+        FROM changed
+        WHERE from_group IS DISTINCT FROM to_group`),
+      db.execute(sql`
+        UPDATE users SET room_group_id = NULL
+        WHERE room_group_id IN (
+          SELECT room_group_id FROM users
+          WHERE room_group_id IS NOT NULL
+          GROUP BY room_group_id HAVING COUNT(*) < 2
+        )`),
+    ]);
+  } catch (error) {
+    console.error("Error al guardar la petición:", error);
+    return { success: false, error: "No se pudo guardar la petición." };
+  }
+
+  revalidatePath("/admin/rooms");
+  return { success: true };
+}
+
+// Reserva la habitación para un sexo, o (con null) quita la reserva
+export async function setRoomRestriction(
+  roomId: number,
+  restriction: RoomRestriction | null,
+): Promise<Result> {
+  await requireAdmin();
+  if (restriction !== null && restriction !== "M" && restriction !== "F") {
+    return { success: false, error: "Restricción no válida." };
+  }
+
+  // No se puede reservar si ya hay alguien del otro sexo adentro
+  const allowed =
+    restriction === null
+      ? sql`TRUE`
+      : sql`NOT EXISTS (SELECT 1 FROM users WHERE room_id = ${roomId} AND gender::text <> ${restriction})`;
+
+  try {
+    // Mismo candado que al asignar, para no cruzarse con una asignación
+    const [, result] = await db.batch([
+      db.execute(sql`SELECT id FROM rooms WHERE id = ${roomId} FOR UPDATE`),
+      db.execute(
+        sql`UPDATE rooms SET restriction = ${restriction}::room_restriction WHERE id = ${roomId} AND ${allowed} RETURNING id`,
+      ),
+    ]);
+    if (result.rows.length === 0) {
+      return {
+        success: false,
+        error: "Quita primero a quienes no cumplen la restricción.",
+      };
+    }
+  } catch (error) {
+    console.error("Error al restringir habitación:", error);
+    return { success: false, error: "No se pudo guardar la restricción." };
+  }
+
+  revalidatePath("/admin/rooms");
   return { success: true };
 }

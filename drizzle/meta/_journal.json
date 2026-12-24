@@ -64,6 +64,20 @@
       "when": 1798032531990,
       "tag": "0008_teams",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798119981870,
+      "tag": "0009_room_restriction",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798120282497,
+      "tag": "0010_room_groups",
+      "breakpoints": true
     }
   ]
 }

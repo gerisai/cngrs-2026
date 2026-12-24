@@ -40,6 +40,8 @@ export function MemberManager<T extends Member>({
   currentGroup,
   membersTitle,
   fullMessage,
+  canAdd = () => true,
+  detail,
   disabled,
   onAdd,
   onRemove,
@@ -51,6 +53,10 @@ export function MemberManager<T extends Member>({
   membersTitle: string;
   /** Si viene, no se puede agregar a nadie más. */
   fullMessage?: string;
+  /** Quienes no cumplan no se ofrecen para agregar. */
+  canAdd?: (attendee: T) => boolean;
+  /** Aviso extra bajo cada persona. */
+  detail?: (attendee: T) => string | undefined;
   disabled: boolean;
   onAdd: (userId: string) => void;
   onRemove: (userId: string) => void;
@@ -65,6 +71,7 @@ export function MemberManager<T extends Member>({
     .filter(
       (a) =>
         !isMember(a) &&
+        canAdd(a) &&
         searchKey(
           `${a.firstName} ${a.lastName} ${a.phone} ${a.locality}`,
         ).includes(term),
@@ -83,7 +90,7 @@ export function MemberManager<T extends Member>({
           </p>
         )}
         {members.map((a) => (
-          <MemberRow key={a.id} attendee={a}>
+          <MemberRow key={a.id} attendee={a} note={detail?.(a)}>
             <Button
               variant="outline"
               size="sm"
@@ -116,7 +123,9 @@ export function MemberManager<T extends Member>({
                 <MemberRow
                   key={a.id}
                   attendee={a}
-                  note={group && `Está en ${group}`}
+                  note={[group && `Está en ${group}`, detail?.(a)]
+                    .filter(Boolean)
+                    .join(" • ")}
                 >
                   <Button
                     variant={group ? "outline" : "primary"}

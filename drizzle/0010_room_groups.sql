@@ -1,0 +1,1 @@
+ALTER TABLE "users" ADD COLUMN "room_group_id" uuid;

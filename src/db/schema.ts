@@ -51,6 +51,9 @@ export const roomTypeEnum = pgEnum("room_type", [
   "modulo_ejecutivo",
 ]);
 
+// Sexo al que se reserva una habitación; null = sin restricción fija
+export const roomRestrictionEnum = pgEnum("room_restriction", ["M", "F"]);
+
 export const teamEnum = pgEnum("team", TEAM_IDS);
 
 // Tables
@@ -59,6 +62,7 @@ export const rooms = pgTable("rooms", {
   type: roomTypeEnum("type").notNull(),
   name: text("name").notNull().unique(),
   capacity: integer("capacity").notNull(),
+  restriction: roomRestrictionEnum("restriction"),
 });
 
 export const users = pgTable("users", {
@@ -84,6 +88,8 @@ export const users = pgTable("users", {
   roomId: integer("room_id").references(() => rooms.id, {
     onDelete: "set null",
   }), // null = sin habitación asignada
+  // Quienes pidieron quedarse juntos comparten este valor
+  roomGroupId: uuid("room_group_id"),
   team: teamEnum("team"), // null = sin equipo
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });

@@ -2,12 +2,22 @@
 
 import { useRouter } from "next/navigation";
 import * as React from "react";
-import { assignRoom, type getRoomsBoard } from "@/app/actions/rooms";
+import {
+  assignRoom,
+  type getRoomsBoard,
+  setRoomRestriction,
+} from "@/app/actions/rooms";
 import { MemberManager } from "@/components/admin/MemberManager";
+import { RoommateRequests } from "@/components/admin/RoommateRequests";
 import { DashboardCard } from "@/components/dashboard/DashboardCard";
 import { Drawer } from "@/components/ui/Drawer";
 import { Select } from "@/components/ui/Select";
-import { ROOM_TYPE_LABELS } from "@/lib/rooms";
+import {
+  fitsRoom,
+  ROOM_RESTRICTION_LABELS,
+  ROOM_TYPE_LABELS,
+  type RoomRestriction,
+} from "@/lib/rooms";
 import { cn } from "@/lib/utils";
 
 type Board = Awaited<ReturnType<typeof getRoomsBoard>>;
@@ -43,6 +53,17 @@ export function AdminRoomsClient({ rooms, attendees }: Board) {
   const selectedOccupants = selected ? (occupants.get(selected.id) ?? []) : [];
   const isFull = !!selected && selectedOccupants.length >= selected.capacity;
 
+  // La reserva de la habitación o, sin ella, el sexo de quienes ya están
+  const genderOf = (room: Board["rooms"][number]) =>
+    room.restriction ??
+    occupants.get(room.id)?.find((a) => a.gender !== "Otro")?.gender;
+
+  // El asistente y quienes pidieron quedarse con él
+  const partyOf = (a: Attendee) =>
+    a.roomGroupId
+      ? attendees.filter((o) => o.roomGroupId === a.roomGroupId)
+      : [a];
+
   const openRoom = (id: number | null) => {
     setSelectedId(id);
     setError("");
@@ -52,6 +73,15 @@ export function AdminRoomsClient({ rooms, attendees }: Board) {
     setError("");
     startSaving(async () => {
       const result = await assignRoom(userId, roomId);
+      if (!result.success) setError(result.error);
+      router.refresh();
+    });
+  };
+
+  const restrict = (roomId: number, restriction: RoomRestriction | null) => {
+    setError("");
+    startSaving(async () => {
+      const result = await setRoomRestriction(roomId, restriction);
       if (!result.success) setError(result.error);
       router.refresh();
     });
@@ -67,6 +97,8 @@ export function AdminRoomsClient({ rooms, attendees }: Board) {
           Asignación de <span className="text-primary">Habitaciones</span>
         </h1>
       </header>
+
+      <RoommateRequests rooms={rooms} attendees={attendees} />
 
       <DashboardCard>
         <div className="mb-8 space-y-4">
@@ -108,6 +140,7 @@ export function AdminRoomsClient({ rooms, attendees }: Board) {
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {visibleRooms.map((room) => {
             const count = countIn(room.id);
+            const gender = genderOf(room);
             return (
               <button
                 key={room.id}
@@ -134,6 +167,8 @@ export function AdminRoomsClient({ rooms, attendees }: Board) {
                 </div>
                 <p className="text-xs font-bold text-gray-500 mt-2">
                   {count} / {room.capacity} lugares
+                  {(gender === "M" || gender === "F") &&
+                    ` • ${ROOM_RESTRICTION_LABELS[gender]}`}
                 </p>
               </button>
             );
@@ -170,6 +205,24 @@ export function AdminRoomsClient({ rooms, attendees }: Board) {
               </p>
             )}
 
+            <Select
+              label="Restricción"
+              options={[
+                { value: "", label: "Según sus ocupantes" },
+                ...Object.entries(ROOM_RESTRICTION_LABELS).map(
+                  ([value, label]) => ({ value, label }),
+                ),
+              ]}
+              value={selected.restriction ?? ""}
+              disabled={isSaving}
+              onChange={(e) =>
+                restrict(
+                  selected.id,
+                  (e.target.value || null) as RoomRestriction | null,
+                )
+              }
+            />
+
             <MemberManager
               key={selected.id}
               attendees={attendees}
@@ -181,6 +234,20 @@ export function AdminRoomsClient({ rooms, attendees }: Board) {
                   ? "Habitación llena. Quita a alguien para agregar a otra persona."
                   : undefined
               }
+              canAdd={(a) => {
+                const genders = selectedOccupants.map((o) => o.gender);
+                return partyOf(a).every((m) =>
+                  fitsRoom(m.gender, selected.restriction, genders),
+                );
+              }}
+              detail={(a) => {
+                const others = partyOf(a).filter((m) => m.id !== a.id);
+                if (others.length === 0) return;
+                const names = others
+                  .map((m) => `${m.firstName} ${m.lastName}`)
+                  .join(", ");
+                return `Va junto con ${names}`;
+              }}
               disabled={isSaving}
               onAdd={(userId) => save(userId, selected.id)}
               onRemove={(userId) => save(userId, null)}

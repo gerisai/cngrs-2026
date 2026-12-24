@@ -21,5 +21,11 @@ psql_local < drizzle/0007_seed_rooms.sql
 if [ -z "$(psql_local -c "select 1 from information_schema.columns where table_name = 'users' and column_name = 'team'")" ]; then
   psql_local --single-transaction < drizzle/0008_teams.sql
 fi
+if [ -z "$(psql_local -c "select 1 from information_schema.columns where table_name = 'rooms' and column_name = 'restriction'")" ]; then
+  psql_local --single-transaction < drizzle/0009_room_restriction.sql
+fi
+if [ -z "$(psql_local -c "select 1 from information_schema.columns where table_name = 'users' and column_name = 'room_group_id'")" ]; then
+  psql_local --single-transaction < drizzle/0010_room_groups.sql
+fi
 psql_local -c "insert into settings (id) select 1 where not exists (select 1 from settings)"
 echo "Entorno local listo."

@@ -1,14 +1,15 @@
 "use server";
 
-import { and, eq } from "drizzle-orm";
+import { and, eq, ne } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db";
-import { emergencyContacts, healthInfo, users } from "@/db/schema";
+import { emergencyContacts, healthInfo, rooms, users } from "@/db/schema";
 import { requireAdmin } from "@/lib/admin-auth";
 import { validateAttendeeEdit } from "@/lib/attendee-edit";
 import { auditStatement } from "@/lib/audit";
 import { diffChanges } from "@/lib/diff-changes";
 import { checkCapacity, isPhoneTaken, pgCode } from "@/lib/registration";
+import { fitsRoom } from "@/lib/rooms";
 
 type Result =
   | { success: true; changed: boolean }
@@ -56,6 +57,46 @@ export async function updateAttendee(
   try {
     if (changes.phone && (await isPhoneTaken(data.phone))) {
       return { success: false, error: "Ese teléfono ya está registrado." };
+    }
+
+    // Un cambio de sexo no puede dejar mezclada su petición ni su habitación
+    if (changes.gender && current.roomGroupId) {
+      const group = await db.query.users.findMany({
+        where: and(
+          eq(users.roomGroupId, current.roomGroupId),
+          ne(users.id, userId),
+        ),
+        columns: { gender: true },
+      });
+      const genders = group.map((m) => m.gender);
+      if (!fitsRoom(data.gender, null, genders)) {
+        return {
+          success: false,
+          error:
+            "Quítalo de su petición de habitación antes de cambiar el sexo.",
+        };
+      }
+    }
+
+    if (changes.gender && current.roomId !== null) {
+      const room = await db.query.rooms.findFirst({
+        where: eq(rooms.id, current.roomId),
+      });
+      const roommates = await db.query.users.findMany({
+        where: and(eq(users.roomId, current.roomId), ne(users.id, userId)),
+        columns: { gender: true },
+      });
+      const fits = fitsRoom(
+        data.gender,
+        room?.restriction ?? null,
+        roommates.map((r) => r.gender),
+      );
+      if (!fits) {
+        return {
+          success: false,
+          error: "Quítalo de su habitación antes de cambiar el sexo.",
+        };
+      }
     }
 
     // Cambiar de bolsa de edad (≤29 ↔ >29) consume cupo de la bolsa destino
