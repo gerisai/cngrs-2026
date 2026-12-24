@@ -43,6 +43,7 @@ export function MemberManager<T extends Member>({
   canAdd = () => true,
   detail,
   memberAction,
+  featured,
   disabled,
   onAdd,
   onRemove,
@@ -60,6 +61,12 @@ export function MemberManager<T extends Member>({
   detail?: (attendee: T) => string | undefined;
   /** Botón adicional para cada integrante. */
   memberAction?: (attendee: T) => React.ReactNode;
+  /** Integrantes que se muestran aparte, antes que los demás. */
+  featured?: {
+    title: string;
+    emptyMessage: string;
+    includes: (attendee: T) => boolean;
+  };
   disabled: boolean;
   onAdd: (userId: string) => void;
   onRemove: (userId: string) => void;
@@ -81,8 +88,39 @@ export function MemberManager<T extends Member>({
     )
     .sort((a, b) => Number(!!currentGroup(a)) - Number(!!currentGroup(b)));
 
+  const highlighted = featured ? members.filter(featured.includes) : [];
+  const others = members.filter((a) => !highlighted.includes(a));
+
+  const memberRow = (a: T) => (
+    <MemberRow key={a.id} attendee={a} note={detail?.(a)}>
+      {memberAction?.(a)}
+      <Button
+        variant="outline"
+        size="sm"
+        disabled={disabled}
+        onClick={() => onRemove(a.id)}
+      >
+        <UserMinus size={14} className="mr-1" /> Quitar
+      </Button>
+    </MemberRow>
+  );
+
   return (
     <>
+      {featured && (
+        <div className="space-y-3">
+          <h4 className="text-[10px] font-black text-primary uppercase tracking-[0.2em]">
+            {featured.title}
+          </h4>
+          {highlighted.length === 0 && (
+            <p className="text-xs font-bold text-gray-400">
+              {featured.emptyMessage}
+            </p>
+          )}
+          {highlighted.map(memberRow)}
+        </div>
+      )}
+
       <div className="space-y-3">
         <h4 className="text-[10px] font-black text-primary uppercase tracking-[0.2em]">
           {membersTitle}
@@ -92,19 +130,7 @@ export function MemberManager<T extends Member>({
             Nadie asignado todavía.
           </p>
         )}
-        {members.map((a) => (
-          <MemberRow key={a.id} attendee={a} note={detail?.(a)}>
-            {memberAction?.(a)}
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={disabled}
-              onClick={() => onRemove(a.id)}
-            >
-              <UserMinus size={14} className="mr-1" /> Quitar
-            </Button>
-          </MemberRow>
-        ))}
+        {others.map(memberRow)}
       </div>
 
       <div className="space-y-3">

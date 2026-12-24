@@ -130,9 +130,11 @@ export function AdminTeamsClient({ attendees }: { attendees: Attendee[] }) {
               isMember={(a) => a.team === selected}
               currentGroup={(a) => (a.team ? TEAM_NAMES[a.team] : undefined)}
               membersTitle="Integrantes"
-              detail={(a) =>
-                a.team === selected && a.isTeamMonitor ? "Monitor" : undefined
-              }
+              featured={{
+                title: "Monitores",
+                emptyMessage: "Sin monitores todavía.",
+                includes: (a) => a.isTeamMonitor,
+              }}
               memberAction={(a) => (
                 <Button
                   variant={a.isTeamMonitor ? "outline" : "primary"}

@@ -448,7 +448,7 @@ export function AdminUsersClient({
                 <th className="px-6 py-4 text-[10px] font-black text-gray-400 uppercase tracking-widest">
                   País
                 </th>
-                <th className="px-6 py-4 text-[10px] font-black text-gray-400 uppercase tracking-widest">
+                <th className="hidden lg:table-cell px-6 py-4 text-[10px] font-black text-gray-400 uppercase tracking-widest">
                   Comprobante
                 </th>
                 <th className="px-6 py-4 text-[10px] font-black text-gray-400 uppercase tracking-widest text-right">
@@ -481,12 +481,14 @@ export function AdminUsersClient({
                         {user.firstName} {user.lastName}
                       </span>
                       {user.team && (
-                        <TeamBadge team={user.team} className="h-8 w-8" />
-                      )}
-                      {user.isTeamMonitor && (
-                        <span className="text-[9px] font-black uppercase tracking-widest text-primary">
-                          Monitor
-                        </span>
+                        <div className="hidden min-[1440px]:flex items-center gap-3">
+                          <TeamBadge team={user.team} className="h-8 w-8" />
+                          {user.isTeamMonitor && (
+                            <span className="text-[9px] font-black uppercase tracking-widest text-primary">
+                              Monitor
+                            </span>
+                          )}
+                        </div>
                       )}
                     </div>
                   </td>
@@ -498,7 +500,7 @@ export function AdminUsersClient({
                       {user.country}
                     </span>
                   </td>
-                  <td className="px-6 py-4">
+                  <td className="hidden lg:table-cell px-6 py-4">
                     <ReceiptSummaryBadge payments={user.payments ?? []} />
                   </td>
                   <td className="px-6 py-4 text-right">
