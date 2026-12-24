@@ -38,6 +38,7 @@ import {
   uploadCartaResponsivaTemplate as uploadCartaResponsivaToR2,
   uploadFile,
 } from "@/lib/storage";
+import { autoTeamStatements } from "@/lib/team-assignment";
 
 // --- GESTIÓN DE LOCALIDADES ---
 export async function getLocalities() {
@@ -333,6 +334,7 @@ export async function validatePayment(
         .where(eq(payments.id, paymentId))
         .returning(),
       recomputeStatusStatement(current.userId, required),
+      ...autoTeamStatements(current.userId),
     ]);
 
     // Un pago rechazado ya no necesita su comprobante

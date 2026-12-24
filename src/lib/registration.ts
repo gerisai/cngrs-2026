@@ -1,6 +1,10 @@
 import { eq } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import type Stripe from "stripe";
+import {
+  getAdultCompanionCount,
+  getRegularRegistrationCount,
+} from "@/app/actions/ocr";
 import { db } from "@/db";
 import {
   emergencyContacts,
@@ -11,11 +15,8 @@ import {
 } from "@/db/schema";
 import { ADULT_COMPANION_LIMIT, REGULAR_LIMIT } from "@/lib/capacity";
 import { confirmTemporaryFiles } from "@/lib/storage";
+import { autoTeamStatements } from "@/lib/team-assignment";
 import { notifyAdmin, telegramHtml } from "@/lib/telegram";
-import {
-  getAdultCompanionCount,
-  getRegularRegistrationCount,
-} from "@/app/actions/ocr";
 
 export type RegistrationData = {
   firstName: string;
@@ -190,6 +191,7 @@ export async function createRegistration(input: {
       status: payment.status,
       proofUrl: payment.proofUrl,
     }),
+    ...autoTeamStatements(userId),
     ...(input.extra?.(userId) ?? []),
   ]);
 

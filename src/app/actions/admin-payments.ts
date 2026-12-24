@@ -13,6 +13,7 @@ import {
   recomputeStatusStatement,
 } from "@/lib/registration-status";
 import { deleteFile } from "@/lib/storage";
+import { autoTeamStatements } from "@/lib/team-assignment";
 
 type Result =
   | { success: true; changed: boolean }
@@ -52,6 +53,7 @@ export async function createPayment(
     await db.batch([
       db.insert(payments).values({ userId, ...data }),
       recomputeStatusStatement(userId, required),
+      ...autoTeamStatements(userId),
       auditStatement({
         adminId: admin.id,
         userId,
@@ -103,6 +105,7 @@ export async function updatePayment(
     await db.batch([
       db.update(payments).set(data).where(eq(payments.id, paymentId)),
       recomputeStatusStatement(current.userId, required),
+      ...autoTeamStatements(current.userId),
       auditStatement({
         adminId: admin.id,
         userId: current.userId,
@@ -134,6 +137,7 @@ export async function deletePayment(paymentId: number): Promise<Result> {
     await db.batch([
       db.delete(payments).where(eq(payments.id, paymentId)),
       recomputeStatusStatement(current.userId, required),
+      ...autoTeamStatements(current.userId),
       auditStatement({
         adminId: admin.id,
         userId: current.userId,

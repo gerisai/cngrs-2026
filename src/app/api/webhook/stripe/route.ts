@@ -1,11 +1,12 @@
+import { eq } from "drizzle-orm";
 import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import Stripe from "stripe";
 import { db } from "@/db";
-import { users, payments } from "@/db/schema";
-import { eq } from "drizzle-orm";
+import { payments, users } from "@/db/schema";
 import { finalizeCardRegistration } from "@/lib/registration";
 import { confirmTemporaryFiles } from "@/lib/storage";
+import { autoTeamStatements } from "@/lib/team-assignment";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
   apiVersion: "2024-12-18.acacia" as any,
@@ -75,6 +76,7 @@ export async function POST(req: Request) {
           .update(users)
           .set({ registrationStatus: newStatus })
           .where(eq(users.id, userId));
+        await db.batch(autoTeamStatements(userId));
 
         // 5. Confirmar archivos temporales si los hay
         const sessionId = session.metadata?.sessionId;
