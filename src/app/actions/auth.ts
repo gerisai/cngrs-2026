@@ -189,6 +189,7 @@ export async function getSessionUser() {
       roomId: user.checkedInAt ? user.roomId : null,
       room: user.checkedInAt ? user.room : null,
       team: user.checkedInAt ? user.team : null,
+      isTeamMonitor: user.checkedInAt ? user.isTeamMonitor : false,
       payments: userPayments,
       lastPayment: userPayments[0] || null,
     };

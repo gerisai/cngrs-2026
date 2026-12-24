@@ -107,10 +107,17 @@ export function DashboardClient({
       let finalFile = file;
       if (file.type.startsWith("image/")) {
         try {
-          const imageCompression = (await import("browser-image-compression")).default;
-          const options = { maxSizeMB: 1, maxWidthOrHeight: 1920, useWebWorker: true };
+          const imageCompression = (await import("browser-image-compression"))
+            .default;
+          const options = {
+            maxSizeMB: 1,
+            maxWidthOrHeight: 1920,
+            useWebWorker: true,
+          };
           const compressedBlob = await imageCompression(file, options);
-          finalFile = new File([compressedBlob], file.name, { type: file.type });
+          finalFile = new File([compressedBlob], file.name, {
+            type: file.type,
+          });
         } catch (error) {
           console.error("Error comprimiendo imagen:", error);
         }
@@ -149,10 +156,7 @@ export function DashboardClient({
       formData.append("file", paymentFile);
       formData.append("method", balanceMethod);
 
-      const result = await uploadManualPaymentProof(
-        paymentAmount,
-        formData,
-      );
+      const result = await uploadManualPaymentProof(paymentAmount, formData);
       if (result.success) {
         alert("Comprobante enviado. El staff lo revisará pronto.");
         setIsStatusModalOpen(false);
@@ -247,7 +251,16 @@ export function DashboardClient({
             Hola, <span className="text-primary">{user.firstName}</span>
           </h1>
         </div>
-        {user.team && <TeamBadge team={user.team} className="h-24 w-24" />}
+        {user.team && (
+          <div className="flex flex-col items-center gap-1">
+            <TeamBadge team={user.team} className="h-24 w-24" />
+            {user.isTeamMonitor && (
+              <p className="text-[10px] font-black uppercase tracking-widest text-primary">
+                Monitor
+              </p>
+            )}
+          </div>
+        )}
       </header>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8">

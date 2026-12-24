@@ -42,6 +42,7 @@ export function MemberManager<T extends Member>({
   fullMessage,
   canAdd = () => true,
   detail,
+  memberAction,
   disabled,
   onAdd,
   onRemove,
@@ -57,6 +58,8 @@ export function MemberManager<T extends Member>({
   canAdd?: (attendee: T) => boolean;
   /** Aviso extra bajo cada persona. */
   detail?: (attendee: T) => string | undefined;
+  /** Botón adicional para cada integrante. */
+  memberAction?: (attendee: T) => React.ReactNode;
   disabled: boolean;
   onAdd: (userId: string) => void;
   onRemove: (userId: string) => void;
@@ -91,6 +94,7 @@ export function MemberManager<T extends Member>({
         )}
         {members.map((a) => (
           <MemberRow key={a.id} attendee={a} note={detail?.(a)}>
+            {memberAction?.(a)}
             <Button
               variant="outline"
               size="sm"
@@ -172,7 +176,7 @@ function MemberRow({
         </p>
         {note && <p className="text-[10px] font-bold text-amber-600">{note}</p>}
       </div>
-      <div className="shrink-0">{children}</div>
+      <div className="shrink-0 flex flex-col gap-1">{children}</div>
     </div>
   );
 }

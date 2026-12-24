@@ -483,6 +483,11 @@ export function AdminUsersClient({
                       {user.team && (
                         <TeamBadge team={user.team} className="h-8 w-8" />
                       )}
+                      {user.isTeamMonitor && (
+                        <span className="text-[9px] font-black uppercase tracking-widest text-primary">
+                          Monitor
+                        </span>
+                      )}
                     </div>
                   </td>
                   <td className="px-6 py-4 text-xs font-bold text-gray-500">
@@ -657,6 +662,7 @@ export function AdminUsersClient({
                   <TeamBadge team={selectedUser.team} className="h-24 w-24" />
                   <p className="text-[10px] font-black uppercase tracking-widest text-gray-500">
                     Equipo {TEAM_NAMES[selectedUser.team as TeamId]}
+                    {selectedUser.isTeamMonitor && " • Monitor"}
                   </p>
                 </div>
               )}

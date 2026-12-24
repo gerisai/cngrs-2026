@@ -2,12 +2,22 @@
 
 import { useRouter } from "next/navigation";
 import * as React from "react";
-import { assignTeam, type getTeamsBoard } from "@/app/actions/teams";
+import {
+  assignTeam,
+  type getTeamsBoard,
+  setTeamMonitor,
+} from "@/app/actions/teams";
 import { MemberManager } from "@/components/admin/MemberManager";
 import { DashboardCard } from "@/components/dashboard/DashboardCard";
+import { Button } from "@/components/ui/Button";
 import { Drawer } from "@/components/ui/Drawer";
 import { TeamBadge } from "@/components/ui/TeamBadge";
-import { TEAM_IDS, TEAM_NAMES, type TeamId } from "@/lib/teams";
+import {
+  MONITORS_PER_TEAM,
+  TEAM_IDS,
+  TEAM_NAMES,
+  type TeamId,
+} from "@/lib/teams";
 
 type Attendee = Awaited<ReturnType<typeof getTeamsBoard>>[number];
 
@@ -32,6 +42,18 @@ export function AdminTeamsClient({ attendees }: { attendees: Attendee[] }) {
       router.refresh();
     });
   };
+
+  const toggleMonitor = (attendee: Attendee) => {
+    setError("");
+    startSaving(async () => {
+      const result = await setTeamMonitor(attendee.id, !attendee.isTeamMonitor);
+      if (!result.success) setError(result.error);
+      router.refresh();
+    });
+  };
+
+  const monitorsOf = (team: TeamId) =>
+    attendees.filter((a) => a.team === team && a.isTeamMonitor).length;
 
   return (
     <div className="p-4 sm:p-8 space-y-8">
@@ -73,6 +95,11 @@ export function AdminTeamsClient({ attendees }: { attendees: Attendee[] }) {
                 <p className="text-[10px] font-bold text-gray-400">
                   {men} hombres • {women} mujeres
                 </p>
+                <p
+                  className={`text-[10px] font-bold mt-1 ${monitorsOf(team) < MONITORS_PER_TEAM ? "text-amber-600" : "text-primary"}`}
+                >
+                  {monitorsOf(team)} / {MONITORS_PER_TEAM} monitores
+                </p>
               </button>
             );
           })}
@@ -103,6 +130,23 @@ export function AdminTeamsClient({ attendees }: { attendees: Attendee[] }) {
               isMember={(a) => a.team === selected}
               currentGroup={(a) => (a.team ? TEAM_NAMES[a.team] : undefined)}
               membersTitle="Integrantes"
+              detail={(a) =>
+                a.team === selected && a.isTeamMonitor ? "Monitor" : undefined
+              }
+              memberAction={(a) => (
+                <Button
+                  variant={a.isTeamMonitor ? "outline" : "primary"}
+                  size="sm"
+                  disabled={
+                    isSaving ||
+                    (!a.isTeamMonitor &&
+                      monitorsOf(selected) >= MONITORS_PER_TEAM)
+                  }
+                  onClick={() => toggleMonitor(a)}
+                >
+                  {a.isTeamMonitor ? "Quitar monitor" : "Hacer monitor"}
+                </Button>
+              )}
               disabled={isSaving}
               onAdd={(userId) => save(userId, selected)}
               onRemove={(userId) => save(userId, null)}

@@ -31,3 +31,6 @@ export const TEAM_NAMES: Record<TeamId, string> = {
   noe: "Noé",
   isaac: "Isaac",
 };
+
+// Líderes de cada equipo
+export const MONITORS_PER_TEAM = 2;

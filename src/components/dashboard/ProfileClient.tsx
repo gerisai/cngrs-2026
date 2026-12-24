@@ -127,7 +127,7 @@ export function ProfileClient({ user }: ProfileClientProps) {
                 value={
                   user.checkedInAt
                     ? user.team
-                      ? TEAM_NAMES[user.team as TeamId]
+                      ? `${TEAM_NAMES[user.team as TeamId]}${user.isTeamMonitor ? " • Monitor" : ""}`
                       : "Sin asignar"
                     : "Disponible al hacer check-in"
                 }

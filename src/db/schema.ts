@@ -90,7 +90,8 @@ export const users = pgTable("users", {
   }), // null = sin habitación asignada
   // Quienes pidieron quedarse juntos comparten este valor
   roomGroupId: uuid("room_group_id"),
-  team: teamEnum("team"), // null = sin equipo
+  team: teamEnum("team"),
+  isTeamMonitor: boolean("is_team_monitor").default(false).notNull(), // null = sin equipo
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
