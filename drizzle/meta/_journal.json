@@ -78,6 +78,13 @@
       "when": 1798120282497,
       "tag": "0010_room_groups",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798120787313,
+      "tag": "0011_normalize_names",
+      "breakpoints": true
     }
   ]
 }

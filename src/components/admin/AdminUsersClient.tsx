@@ -51,10 +51,10 @@ interface AdminUsersClientProps {
   localities: Localities;
 }
 
-// Estado y localidad son texto libre: se agrupan sin acentos ni mayúsculas
-const placeKey = (value: string) =>
+// Para buscar y agrupar texto libre sin acentos, mayúsculas ni letras decorativas
+const textKey = (value: string) =>
   value
-    .normalize("NFD")
+    .normalize("NFKD")
     .replace(/\p{Diacritic}/gu, "")
     .trim()
     .toLowerCase();
@@ -107,13 +107,13 @@ export function AdminUsersClient({
 
   // Incluye el estado: hay localidades con el mismo nombre en estados distintos
   const localityKey = (u: { state: string; locality: string }) =>
-    `${placeKey(u.state)}|${placeKey(u.locality)}`;
+    `${textKey(u.state)}|${textKey(u.locality)}`;
   const stateOptions = toOptions(
-    initialUsers.map((u) => [placeKey(u.state), u.state.trim()]),
+    initialUsers.map((u) => [textKey(u.state), u.state.trim()]),
   );
   const localityOptions = toOptions(
     initialUsers
-      .filter((u) => !stateFilter || placeKey(u.state) === stateFilter)
+      .filter((u) => !stateFilter || textKey(u.state) === stateFilter)
       .map((u) => [
         localityKey(u),
         stateFilter
@@ -125,11 +125,10 @@ export function AdminUsersClient({
   const filteredUsers = initialUsers.filter(
     (u) =>
       (!statusFilter || u.registrationStatus === statusFilter) &&
-      (!stateFilter || placeKey(u.state) === stateFilter) &&
+      (!stateFilter || textKey(u.state) === stateFilter) &&
       (!localityFilter || localityKey(u) === localityFilter) &&
       matchesReceiptFilter(u.payments ?? [], receiptFilter) &&
-      (u.firstName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        u.lastName.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (textKey(`${u.firstName} ${u.lastName}`).includes(textKey(searchTerm)) ||
         u.phone.includes(searchTerm)),
   );
 

@@ -39,7 +39,10 @@ export function validateAttendeeEdit(
   const data: Record<string, unknown> = {};
 
   for (const [key, label] of TEXT_FIELDS) {
-    const value = String(input[key] ?? "").trim();
+    const value = String(input[key] ?? "")
+      // Las letras "decorativas" (𝐀, Ａ) se guardan como letras normales
+      .normalize("NFKC")
+      .trim();
     if (!value) return { ok: false, error: `Falta ${label}.` };
     data[key] = value;
   }

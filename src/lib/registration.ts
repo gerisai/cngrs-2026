@@ -66,7 +66,10 @@ export function validateRegistration(
   const data: Record<string, unknown> = {};
 
   for (const [field, key, label] of TEXT_FIELDS) {
-    const value = String(fd.get(field) ?? "").trim();
+    const value = String(fd.get(field) ?? "")
+      // Las letras "decorativas" (𝐀, Ａ) se guardan como letras normales
+      .normalize("NFKC")
+      .trim();
     if (!value)
       return { ok: false, error: `Falta ${label}. Revisa tus datos.` };
     data[key] = value;

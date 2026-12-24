@@ -22,7 +22,7 @@ const MAX_RESULTS = 20;
 
 const searchKey = (value: string) =>
   value
-    .normalize("NFD")
+    .normalize("NFKD")
     .replace(/\p{Diacritic}/gu, "")
     .toLowerCase();
 
