@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { getSessionUser } from "@/app/actions/auth";
 import DashboardLayoutClient from "@/components/dashboard/DashboardLayoutClient";
+import { isAdminRole } from "@/lib/roles";
 
 interface DashboardLayoutProps {
   children: React.ReactNode;
@@ -17,7 +18,7 @@ export default async function DashboardLayout({
   }
 
   // If user is admin, redirect to admin dashboard
-  if (user.role === "admin") {
+  if (isAdminRole(user.role)) {
     redirect("/admin/dashboard");
   }
 

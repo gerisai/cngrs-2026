@@ -4,6 +4,7 @@ import { getSessionUser } from "@/app/actions/auth";
 import { getUpcomingEvents } from "@/app/actions/events";
 import { getPinnedNotifications } from "@/app/actions/notifications";
 import { DashboardClient } from "@/components/dashboard/DashboardClient";
+import { isAdminRole } from "@/lib/roles";
 
 export const dynamic = "force-dynamic";
 
@@ -19,7 +20,7 @@ export default async function DashboardPage() {
     redirect("/auth/login");
   }
 
-  if (user.role === "admin") {
+  if (isAdminRole(user.role)) {
     redirect("/admin/dashboard");
   }
 

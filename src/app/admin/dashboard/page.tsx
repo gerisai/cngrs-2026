@@ -9,6 +9,7 @@ import {
 import { getAdminStats } from "@/app/actions/admin-stats";
 import { getSessionUser } from "@/app/actions/auth";
 import { AdminDashboardClient } from "@/components/admin/AdminDashboardClient";
+import { isAdminRole } from "@/lib/roles";
 
 export const dynamic = "force-dynamic";
 
@@ -19,7 +20,7 @@ export default async function AdminDashboardPage() {
     redirect("/auth/login");
   }
 
-  if (sessionUser.role !== "admin") {
+  if (!isAdminRole(sessionUser.role)) {
     redirect("/dashboard");
   }
 

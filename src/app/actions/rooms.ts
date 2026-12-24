@@ -1,6 +1,6 @@
 "use server";
 
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { asc, eq, inArray, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db";
 import { rooms, users } from "@/db/schema";
@@ -16,7 +16,6 @@ export async function getRoomsBoard() {
   const [roomList, attendees] = await Promise.all([
     db.select().from(rooms).orderBy(asc(rooms.id)),
     db.query.users.findMany({
-      where: eq(users.role, "user"),
       columns: {
         id: true,
         firstName: true,
@@ -24,6 +23,7 @@ export async function getRoomsBoard() {
         phone: true,
         age: true,
         gender: true,
+        role: true,
         locality: true,
         registrationStatus: true,
         roomId: true,
@@ -63,11 +63,10 @@ export async function assignRoom(
   const move = sql`
     WITH target AS (
       SELECT id, room_group_id FROM users
-      WHERE ${and(eq(users.id, userId), eq(users.role, "user"))}
+      WHERE ${eq(users.id, userId)}
     ), movers AS (
       SELECT u.id, u.room_id, u.gender FROM users u, target
-      WHERE u.role = 'user'
-        AND (u.id = target.id OR u.room_group_id = target.room_group_id)
+      WHERE u.id = target.id OR u.room_group_id = target.room_group_id
       FOR UPDATE OF u
     ), moved AS (
       UPDATE users SET room_id = ${roomId}::integer
@@ -108,7 +107,7 @@ export async function assignRoom(
 // Por qué no se movió nadie; undefined si ya estaban donde se pidió
 async function explainFailure(userId: string, roomId: number | null) {
   const current = await db.query.users.findFirst({
-    where: and(eq(users.id, userId), eq(users.role, "user")),
+    where: eq(users.id, userId),
     columns: { id: true, roomGroupId: true },
   });
   if (!current) return "Asistente no encontrado.";
@@ -155,7 +154,7 @@ export async function saveRoommateRequest(
   try {
     const members = ids.length
       ? await db.query.users.findMany({
-          where: and(inArray(users.id, ids), eq(users.role, "user")),
+          where: inArray(users.id, ids),
           columns: { gender: true },
         })
       : [];

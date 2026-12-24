@@ -16,6 +16,7 @@ export interface Member {
   gender: "M" | "F" | "Otro";
   locality: string;
   registrationStatus: string;
+  role?: "admin" | "user" | "superadmin";
 }
 
 const MAX_RESULTS = 20;
@@ -26,13 +27,16 @@ const searchKey = (value: string) =>
     .replace(/\p{Diacritic}/gu, "")
     .toLowerCase();
 
-const describe = (a: Member) =>
-  [
-    `${a.age} años`,
-    a.gender === "M" ? "Hombre" : a.gender === "F" ? "Mujer" : "Otro",
-    a.locality,
-    `Pago ${a.registrationStatus}`,
-  ].join(" • ");
+// Del staff no se guardan edad, localidad ni pagos
+const describe = (a: Member) => {
+  const gender =
+    a.gender === "M" ? "Hombre" : a.gender === "F" ? "Mujer" : "Otro";
+  return (
+    a.role && a.role !== "user"
+      ? ["Staff", gender]
+      : [`${a.age} años`, gender, a.locality, `Pago ${a.registrationStatus}`]
+  ).join(" • ");
+};
 
 export function MemberManager<T extends Member>({
   attendees,

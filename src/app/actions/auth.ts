@@ -7,27 +7,28 @@ import { cookies } from "next/headers";
 import { after } from "next/server";
 import { db } from "@/db";
 import { payments, users } from "@/db/schema";
+import { scanReceipt } from "@/lib/receipt-scan";
 import {
   checkCapacity,
   createRegistration,
   pgCode,
   validateRegistration,
 } from "@/lib/registration";
-import { scanReceipt } from "@/lib/receipt-scan";
+import { isAdminRole } from "@/lib/roles";
 import {
   readSession,
   readSessionUserId,
   setSessionCookie,
 } from "@/lib/session";
-import { notifyAdmin } from "@/lib/telegram";
 import {
-  uploadFile,
-  uploadTemporaryFile,
-  confirmTemporaryFiles,
   abandonTemporaryFiles,
   checkCartaResponsivaExists,
+  confirmTemporaryFiles,
   getCartaResponsivaUrl,
+  uploadFile,
+  uploadTemporaryFile,
 } from "@/lib/storage";
+import { notifyAdmin } from "@/lib/telegram";
 
 export async function loginUser(formData: FormData) {
   try {
@@ -49,7 +50,7 @@ export async function loginUser(formData: FormData) {
 
     await setSessionCookie(user.id, rememberMe);
 
-    const isAdmin = user.role === "admin";
+    const isAdmin = isAdminRole(user.role);
 
     return { success: true, isAdmin };
   } catch (error) {

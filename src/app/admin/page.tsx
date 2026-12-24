@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { getSessionUser } from "@/app/actions/auth";
+import { isAdminRole } from "@/lib/roles";
 
 export default async function AdminPage() {
   const user = await getSessionUser();
@@ -8,7 +9,7 @@ export default async function AdminPage() {
     redirect("/auth/login");
   }
 
-  if (user.role !== "admin") {
+  if (!isAdminRole(user.role)) {
     redirect("/dashboard");
   }
 

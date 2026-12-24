@@ -30,5 +30,8 @@ fi
 if [ -z "$(psql_local -c "select 1 from information_schema.columns where table_name = 'users' and column_name = 'is_team_monitor'")" ]; then
   psql_local --single-transaction < drizzle/0012_team_monitors.sql
 fi
+if [ -z "$(psql_local -c "select 1 from pg_enum e join pg_type t on t.oid = e.enumtypid where t.typname = 'role' and e.enumlabel = 'superadmin'")" ]; then
+  psql_local --single-transaction < drizzle/0013_superadmin_role.sql
+fi
 psql_local -c "insert into settings (id) select 1 where not exists (select 1 from settings)"
 echo "Entorno local listo."

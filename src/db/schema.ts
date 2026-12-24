@@ -31,7 +31,7 @@ export const paymentStatusEnum = pgEnum("payment_status", [
   "rechazado",
 ]);
 export const genderEnum = pgEnum("gender", ["M", "F", "Otro"]);
-export const roleEnum = pgEnum("role", ["admin", "user"]);
+export const roleEnum = pgEnum("role", ["admin", "user", "superadmin"]);
 export const chatStatusEnum = pgEnum("chat_status", ["active", "closed"]);
 export const messageSenderEnum = pgEnum("message_sender", ["visitor", "admin"]);
 

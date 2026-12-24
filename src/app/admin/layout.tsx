@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { getSessionUser } from "@/app/actions/auth";
 import AdminLayoutClient from "@/components/admin/AdminLayoutClient";
+import { isAdminRole } from "@/lib/roles";
 
 interface AdminLayoutProps {
   children: React.ReactNode;
@@ -14,8 +15,12 @@ export default async function AdminLayout({ children }: AdminLayoutProps) {
     redirect("/auth/login");
   }
 
-  if (user.role !== "admin") {
+  if (!isAdminRole(user.role)) {
     redirect("/dashboard");
+  }
+
+  if (user.passwordResetRequired) {
+    redirect("/auth/change-password");
   }
 
   const navItems = [

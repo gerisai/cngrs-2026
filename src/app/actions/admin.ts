@@ -14,12 +14,6 @@ import {
 } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db";
-import { receiptMarker } from "@/lib/receipt-duplicates";
-import { requireAdmin } from "@/lib/admin-auth";
-import {
-  getRequiredAmount,
-  recomputeStatusStatement,
-} from "@/lib/registration-status";
 import {
   agendaDays,
   events,
@@ -30,13 +24,19 @@ import {
   users,
   venues,
 } from "@/db/schema";
+import { requireAdmin, requireAdminFor } from "@/lib/admin-auth";
+import { receiptMarker } from "@/lib/receipt-duplicates";
 import {
-  deleteFile,
-  uploadFile,
-  uploadCartaResponsivaTemplate as uploadCartaResponsivaToR2,
-  getCartaResponsivaUrl,
-  deleteCartaResponsivaTemplate as deleteCartaResponsivaFromR2,
+  getRequiredAmount,
+  recomputeStatusStatement,
+} from "@/lib/registration-status";
+import {
   checkCartaResponsivaExists,
+  deleteCartaResponsivaTemplate as deleteCartaResponsivaFromR2,
+  deleteFile,
+  getCartaResponsivaUrl,
+  uploadCartaResponsivaTemplate as uploadCartaResponsivaToR2,
+  uploadFile,
 } from "@/lib/storage";
 
 // --- GESTIÓN DE LOCALIDADES ---
@@ -111,8 +111,11 @@ export async function getSettings() {
       config = newConfig;
     }
     // Pública (registro y panel del asistente): sin credenciales de Telegram.
-    const { telegramToken: _token, telegramChatId: _chat, ...publicConfig } =
-      config;
+    const {
+      telegramToken: _token,
+      telegramChatId: _chat,
+      ...publicConfig
+    } = config;
     return publicConfig;
   } catch (error) {
     console.error("Error al obtener settings:", error);
@@ -198,7 +201,10 @@ export async function getUsers() {
 }
 
 export async function deleteUser(userId: string) {
-  await requireAdmin();
+  const admin = await requireAdminFor(userId);
+  if (userId === admin.id) {
+    return { success: false, error: "No puedes eliminar tu propia cuenta." };
+  }
   try {
     // 1. Obtener al usuario y sus pagos para tener las URLs de los archivos
     const user = await db.query.users.findFirst({
@@ -225,6 +231,14 @@ export async function deleteUser(userId: string) {
 
     // 5. Eliminar de la base de datos (las relaciones se borran por CASCADE en el esquema)
     await db.delete(users).where(eq(users.id, userId));
+    // Una petición de quedarse juntos no puede quedar con una sola persona
+    await db.execute(sql`
+      UPDATE users SET room_group_id = NULL
+      WHERE room_group_id IN (
+        SELECT room_group_id FROM users
+        WHERE room_group_id IS NOT NULL
+        GROUP BY room_group_id HAVING COUNT(*) < 2
+      )`);
 
     revalidatePath("/admin/users");
     revalidatePath("/admin/dashboard");
@@ -238,71 +252,8 @@ export async function deleteUser(userId: string) {
   }
 }
 
-// --- GESTIÓN DE ADMINISTRADORES ---
-export async function getAdmins() {
-  await requireAdmin();
-  return await db.query.users.findMany({
-    where: eq(users.role, "admin"),
-    columns: { password: false },
-    orderBy: [desc(users.createdAt)],
-  });
-}
-
-export async function createAdmin(data: any) {
-  await requireAdmin();
-  try {
-    const hashedPassword = await bcrypt.hash(data.password, 10);
-    await db.insert(users).values({
-      firstName: data.firstName,
-      lastName: "",
-      phone: data.phone,
-      password: hashedPassword,
-      role: "admin",
-      age: 0,
-      gender: "M",
-      shirtSize: "N/A",
-      country: "N/A",
-      state: "N/A",
-      locality: "N/A",
-      registrationStatus: "completado",
-    });
-    revalidatePath("/admin/dashboard");
-    return { success: true };
-  } catch (error) {
-    console.error("Error creating admin:", error);
-    return { success: false, error: "Error al crear administrador" };
-  }
-}
-
-export async function updateAdmin(userId: string, data: any) {
-  await requireAdmin();
-  try {
-    if (data.password) {
-      data.password = await bcrypt.hash(data.password, 10);
-    } else {
-      delete data.password;
-    }
-    await db.update(users).set(data).where(eq(users.id, userId));
-    revalidatePath("/admin/dashboard");
-    return { success: true };
-  } catch (error) {
-    return { success: false };
-  }
-}
-
-export async function deleteAdmin(userId: string) {
-  await requireAdmin();
-  try {
-    await db.delete(users).where(eq(users.id, userId));
-    revalidatePath("/admin/dashboard");
-    return { success: true };
-  } catch (error) {
-    return { success: false };
-  }
-}
-
 export async function updateUserDocument(userId: string, formData: FormData) {
-  await requireAdmin();
+  await requireAdminFor(userId);
   try {
     const file = formData.get("documento") as File;
     if (!file) return { success: false, error: "No file provided" };
@@ -577,7 +528,14 @@ export async function updateSupportInfo(data: {
 
 // --- PASSWORD RESET MANAGEMENT ---
 export async function generateTemporaryPassword(userId: string) {
-  await requireAdmin();
+  const admin = await requireAdminFor(userId);
+  // Cerraría la sesión antes de poder ver la contraseña
+  if (userId === admin.id) {
+    return {
+      success: false,
+      error: "No puedes resetear tu propia contraseña desde aquí.",
+    };
+  }
   try {
     const user = await db.query.users.findFirst({
       where: eq(users.id, userId),
@@ -616,50 +574,6 @@ export async function generateTemporaryPassword(userId: string) {
     return {
       success: false,
       error: "Error al generar contraseña temporal",
-    };
-  }
-}
-
-export async function resetUserPassword(userId: string) {
-  await requireAdmin();
-  try {
-    const user = await db.query.users.findFirst({
-      where: eq(users.id, userId),
-    });
-
-    if (!user) {
-      return { success: false, error: "Usuario no encontrado" };
-    }
-
-    // Generate temporary password
-    const tempPassword =
-      Math.random().toString(36).slice(2, 10).toUpperCase() +
-      Math.random().toString(36).slice(2, 6).toUpperCase();
-
-    const hashedPassword = await bcrypt.hash(tempPassword, 10);
-
-    // Update user password
-    await db
-      .update(users)
-      .set({
-        password: hashedPassword,
-        passwordResetRequired: true,
-      })
-      .where(eq(users.id, userId));
-
-    revalidatePath("/admin/users");
-    revalidatePath("/dashboard");
-
-    return {
-      success: true,
-      tempPassword: tempPassword,
-      message: `Contraseña temporal enviada al usuario. Nueva contraseña: ${tempPassword}`,
-    };
-  } catch (error) {
-    console.error("Error resetting user password:", error);
-    return {
-      success: false,
-      error: "Error al resetear contraseña del usuario",
     };
   }
 }
