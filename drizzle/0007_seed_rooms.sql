@@ -23,19 +23,8 @@ INSERT INTO "rooms" ("type", "name", "capacity") VALUES
   ('modulo_ejecutivo', 'Agave', 20)
 ON CONFLICT ("name") DO NOTHING;
 --> statement-breakpoint
--- Hotel: cama king más una individual opcional = 3 personas
+-- Hotel: solo se asignan las suites 23 a 30 (cama king más una individual opcional = 3 personas)
 INSERT INTO "rooms" ("type", "name", "capacity")
-SELECT
-  (CASE
-    WHEN n <= 6 THEN 'habitacion_deluxe'
-    WHEN n <= 14 THEN 'habitacion_premium'
-    ELSE 'habitacion_suite'
-  END)::"room_type",
-  (CASE
-    WHEN n <= 6 THEN 'Habitación Deluxe '
-    WHEN n <= 14 THEN 'Habitación Premium '
-    ELSE 'Habitación Suite '
-  END) || n,
-  3
-FROM generate_series(1, 30) AS n
+SELECT 'habitacion_suite'::"room_type", 'Habitación Suite ' || n, 3
+FROM generate_series(23, 30) AS n
 ON CONFLICT ("name") DO NOTHING;

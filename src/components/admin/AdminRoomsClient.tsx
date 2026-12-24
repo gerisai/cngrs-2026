@@ -75,10 +75,10 @@ export function AdminRoomsClient({ rooms, attendees }: Board) {
               aria-label="Filtrar por tipo"
               options={[
                 { value: "", label: "Todos los tipos" },
-                ...Object.entries(ROOM_TYPE_LABELS).map(([value, label]) => ({
-                  value,
-                  label,
-                })),
+                // Solo los tipos que tienen alguna habitación
+                ...Object.entries(ROOM_TYPE_LABELS)
+                  .filter(([value]) => rooms.some((r) => r.type === value))
+                  .map(([value, label]) => ({ value, label })),
               ]}
               value={typeFilter}
               onChange={(e) => setTypeFilter(e.target.value)}
