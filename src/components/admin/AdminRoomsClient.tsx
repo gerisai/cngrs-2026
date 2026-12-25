@@ -49,6 +49,21 @@ export function AdminRoomsClient({ rooms, attendees }: Board) {
     );
   });
 
+  // Una sección por tipo; los lugares cuentan aunque el filtro oculte
+  // habitaciones
+  const sections = Object.entries(ROOM_TYPE_LABELS)
+    .map(([type, label]) => {
+      const all = rooms.filter((r) => r.type === type);
+      return {
+        type,
+        label,
+        visible: visibleRooms.filter((r) => r.type === type),
+        taken: all.reduce((sum, r) => sum + countIn(r.id), 0),
+        capacity: all.reduce((sum, r) => sum + r.capacity, 0),
+      };
+    })
+    .filter((section) => section.visible.length > 0);
+
   const selected = rooms.find((r) => r.id === selectedId) ?? null;
   const selectedOccupants = selected ? (occupants.get(selected.id) ?? []) : [];
   const isFull = !!selected && selectedOccupants.length >= selected.capacity;
@@ -137,42 +152,55 @@ export function AdminRoomsClient({ rooms, attendees }: Board) {
           </p>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {visibleRooms.map((room) => {
-            const count = countIn(room.id);
-            const gender = genderOf(room);
-            return (
-              <button
-                key={room.id}
-                type="button"
-                onClick={() => openRoom(room.id)}
-                className="text-left border border-gray-100 rounded-2xl p-5 hover:border-primary/40 hover:shadow-lg transition-all cursor-pointer"
-              >
-                <p className="text-[9px] font-black text-gray-400 uppercase tracking-widest">
-                  {ROOM_TYPE_LABELS[room.type]}
+        <div className="space-y-10">
+          {sections.map((section) => (
+            <section key={section.type}>
+              <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-gray-100 pb-2 mb-4">
+                <h2 className="text-xs font-black text-secondary uppercase tracking-widest">
+                  {section.label}
+                </h2>
+                <p className="text-xs font-bold text-gray-500">
+                  {section.taken} / {section.capacity} lugares ocupados
                 </p>
-                <p className="text-sm font-black text-secondary uppercase mt-1">
-                  {room.name}
-                </p>
-                <div className="h-2 bg-gray-100 rounded-full overflow-hidden mt-4">
-                  <div
-                    className={cn(
-                      "h-full",
-                      count >= room.capacity ? "bg-amber-500" : "bg-primary",
-                    )}
-                    style={{
-                      width: `${Math.min(100, (count / room.capacity) * 100)}%`,
-                    }}
-                  />
-                </div>
-                <p className="text-xs font-bold text-gray-500 mt-2">
-                  {count} / {room.capacity} lugares
-                  {(gender === "M" || gender === "F") &&
-                    ` • ${ROOM_RESTRICTION_LABELS[gender]}`}
-                </p>
-              </button>
-            );
-          })}
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                {section.visible.map((room) => {
+                  const count = countIn(room.id);
+                  const gender = genderOf(room);
+                  return (
+                    <button
+                      key={room.id}
+                      type="button"
+                      onClick={() => openRoom(room.id)}
+                      className="text-left border border-gray-100 rounded-2xl p-5 hover:border-primary/40 hover:shadow-lg transition-all cursor-pointer"
+                    >
+                      <p className="text-sm font-black text-secondary uppercase">
+                        {room.name}
+                      </p>
+                      <div className="h-2 bg-gray-100 rounded-full overflow-hidden mt-4">
+                        <div
+                          className={cn(
+                            "h-full",
+                            count >= room.capacity
+                              ? "bg-amber-500"
+                              : "bg-primary",
+                          )}
+                          style={{
+                            width: `${Math.min(100, (count / room.capacity) * 100)}%`,
+                          }}
+                        />
+                      </div>
+                      <p className="text-xs font-bold text-gray-500 mt-2">
+                        {count} / {room.capacity} lugares
+                        {(gender === "M" || gender === "F") &&
+                          ` • ${ROOM_RESTRICTION_LABELS[gender]}`}
+                      </p>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          ))}
         </div>
         {visibleRooms.length === 0 && (
           <p className="text-sm font-bold text-gray-400 text-center py-8">
