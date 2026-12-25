@@ -43,7 +43,8 @@ export async function assignRoom(
 ): Promise<Result> {
   const admin = await requireAdmin();
 
-  // Sin cupo para todos o mezclando hombres y mujeres, el UPDATE no toca filas
+  // Sin cupo para todos, o mezclando hombres y mujeres fuera del hotel, el
+  // UPDATE no toca filas
   const others = sql`SELECT gender FROM users WHERE room_id = ${roomId} AND id NOT IN (SELECT id FROM movers)`;
   const canEnter =
     roomId === null
@@ -52,13 +53,15 @@ export async function assignRoom(
         AND EXISTS (
           SELECT 1 FROM rooms
           WHERE id = ${roomId}
-            AND (restriction IS NULL OR NOT EXISTS (
-              SELECT 1 FROM movers WHERE gender::text <> rooms.restriction::text
+            AND (type::text LIKE 'habitacion%' OR (
+              (restriction IS NULL OR NOT EXISTS (
+                SELECT 1 FROM movers WHERE gender::text <> rooms.restriction::text
+              ))
+              AND NOT (
+                'M' IN (SELECT gender::text FROM movers UNION ALL SELECT gender::text FROM (${others}) o)
+                AND 'F' IN (SELECT gender::text FROM movers UNION ALL SELECT gender::text FROM (${others}) o)
+              )
             ))
-        )
-        AND NOT (
-          'M' IN (SELECT gender::text FROM movers UNION ALL SELECT gender::text FROM (${others}) o)
-          AND 'F' IN (SELECT gender::text FROM movers UNION ALL SELECT gender::text FROM (${others}) o)
         )`;
   const move = sql`
     WITH target AS (
@@ -130,7 +133,7 @@ async function explainFailure(userId: string, roomId: number | null) {
   const genders = occupants
     .filter((o) => !movers.some((m) => m.id === o.id))
     .map((o) => o.gender);
-  if (!movers.every((m) => fitsRoom(m.gender, room.restriction, genders))) {
+  if (!movers.every((m) => fitsRoom(m.gender, room, genders))) {
     return "No puede haber hombres y mujeres en la misma habitación.";
   }
   return movers.length > 1
@@ -225,7 +228,7 @@ export async function setRoomRestriction(
   const allowed =
     restriction === null
       ? sql`TRUE`
-      : sql`NOT EXISTS (SELECT 1 FROM users WHERE room_id = ${roomId} AND gender::text <> ${restriction})`;
+      : sql`type::text NOT LIKE 'habitacion%' AND NOT EXISTS (SELECT 1 FROM users WHERE room_id = ${roomId} AND gender::text <> ${restriction})`;
 
   try {
     // Mismo candado que al asignar, para no cruzarse con una asignación
@@ -244,6 +247,44 @@ export async function setRoomRestriction(
   } catch (error) {
     console.error("Error al restringir habitación:", error);
     return { success: false, error: "No se pudo guardar la restricción." };
+  }
+
+  revalidatePath("/admin/rooms");
+  return { success: true };
+}
+
+const MAX_CAPACITY = 200;
+
+// Cambia cuántas personas caben. No puede quedar por debajo de las que ya están
+export async function setRoomCapacity(
+  roomId: number,
+  capacity: number,
+): Promise<Result> {
+  await requireAdmin();
+  if (!Number.isInteger(capacity) || capacity < 1 || capacity > MAX_CAPACITY) {
+    return {
+      success: false,
+      error: `La capacidad debe ser un número entre 1 y ${MAX_CAPACITY}.`,
+    };
+  }
+
+  try {
+    // Mismo candado que al asignar, para no cruzarse con una asignación
+    const [, result] = await db.batch([
+      db.execute(sql`SELECT id FROM rooms WHERE id = ${roomId} FOR UPDATE`),
+      db.execute(
+        sql`UPDATE rooms SET capacity = ${capacity} WHERE id = ${roomId} AND (SELECT COUNT(*) FROM users WHERE room_id = ${roomId}) <= ${capacity} RETURNING id`,
+      ),
+    ]);
+    if (result.rows.length === 0) {
+      return {
+        success: false,
+        error: "Hay más personas en la habitación que esa capacidad.",
+      };
+    }
+  } catch (error) {
+    console.error("Error al cambiar la capacidad:", error);
+    return { success: false, error: "No se pudo guardar la capacidad." };
   }
 
   revalidatePath("/admin/rooms");

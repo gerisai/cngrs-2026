@@ -13,13 +13,21 @@ export const ROOM_RESTRICTION_LABELS: Record<RoomRestriction, string> = {
 
 type Gender = "M" | "F" | "Otro";
 
-// Hombres y mujeres nunca comparten habitación. Una habitación reservada solo
-// admite a ese sexo; sin reserva, lo marcan sus ocupantes.
+// Las habitaciones de hotel son mixtas
+export function isMixedRoom(type: RoomType) {
+  return type.startsWith("habitacion_");
+}
+
+// Fuera del hotel, hombres y mujeres no comparten habitación: una reservada solo
+// admite a ese sexo y, sin reserva, lo marcan sus ocupantes. Sin habitación
+// (room null) se revisa que las personas puedan ir juntas.
 export function fitsRoom(
   gender: Gender,
-  restriction: RoomRestriction | null,
+  room: { type: RoomType; restriction: RoomRestriction | null } | null,
   occupants: Gender[],
 ) {
+  if (room && isMixedRoom(room.type)) return true;
+  const restriction = room?.restriction;
   if (restriction) return gender === restriction;
   if (gender === "Otro") return true;
   return !occupants.includes(gender === "M" ? "F" : "M");

@@ -5,16 +5,20 @@ import * as React from "react";
 import {
   assignRoom,
   type getRoomsBoard,
+  setRoomCapacity,
   setRoomRestriction,
 } from "@/app/actions/rooms";
-import { useCanWrite } from "@/components/admin/CanWrite";
+import { useCanWrite, WriteOnly } from "@/components/admin/CanWrite";
 import { MemberManager } from "@/components/admin/MemberManager";
 import { RoommateRequests } from "@/components/admin/RoommateRequests";
 import { DashboardCard } from "@/components/dashboard/DashboardCard";
+import { Button } from "@/components/ui/Button";
 import { Drawer } from "@/components/ui/Drawer";
+import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import {
   fitsRoom,
+  isMixedRoom,
   ROOM_RESTRICTION_LABELS,
   ROOM_TYPE_LABELS,
   type RoomRestriction,
@@ -90,6 +94,15 @@ export function AdminRoomsClient({ rooms, attendees }: Board) {
     setError("");
     startSaving(async () => {
       const result = await assignRoom(userId, roomId);
+      if (!result.success) setError(result.error);
+      router.refresh();
+    });
+  };
+
+  const resize = (roomId: number, capacity: number) => {
+    setError("");
+    startSaving(async () => {
+      const result = await setRoomCapacity(roomId, capacity);
       if (!result.success) setError(result.error);
       router.refresh();
     });
@@ -194,8 +207,10 @@ export function AdminRoomsClient({ rooms, attendees }: Board) {
                       </div>
                       <p className="text-xs font-bold text-gray-500 mt-2">
                         {count} / {room.capacity} lugares
-                        {(gender === "M" || gender === "F") &&
-                          ` • ${ROOM_RESTRICTION_LABELS[gender]}`}
+                        {isMixedRoom(room.type)
+                          ? " • Mixta"
+                          : (gender === "M" || gender === "F") &&
+                            ` • ${ROOM_RESTRICTION_LABELS[gender]}`}
                       </p>
                     </button>
                   );
@@ -235,23 +250,38 @@ export function AdminRoomsClient({ rooms, attendees }: Board) {
               </p>
             )}
 
-            <Select
-              label="Restricción"
-              options={[
-                { value: "", label: "Según sus ocupantes" },
-                ...Object.entries(ROOM_RESTRICTION_LABELS).map(
-                  ([value, label]) => ({ value, label }),
-                ),
-              ]}
-              value={selected.restriction ?? ""}
-              disabled={isSaving || !canWrite}
-              onChange={(e) =>
-                restrict(
-                  selected.id,
-                  (e.target.value || null) as RoomRestriction | null,
-                )
-              }
-            />
+            <WriteOnly>
+              <CapacityField
+                key={`${selected.id}-${selected.capacity}`}
+                capacity={selected.capacity}
+                disabled={isSaving}
+                onSave={(capacity) => resize(selected.id, capacity)}
+              />
+            </WriteOnly>
+
+            {isMixedRoom(selected.type) ? (
+              <p className="text-xs font-bold text-gray-500">
+                Habitación mixta: admite hombres y mujeres.
+              </p>
+            ) : (
+              <Select
+                label="Restricción"
+                options={[
+                  { value: "", label: "Según sus ocupantes" },
+                  ...Object.entries(ROOM_RESTRICTION_LABELS).map(
+                    ([value, label]) => ({ value, label }),
+                  ),
+                ]}
+                value={selected.restriction ?? ""}
+                disabled={isSaving || !canWrite}
+                onChange={(e) =>
+                  restrict(
+                    selected.id,
+                    (e.target.value || null) as RoomRestriction | null,
+                  )
+                }
+              />
+            )}
 
             <MemberManager
               key={selected.id}
@@ -267,7 +297,7 @@ export function AdminRoomsClient({ rooms, attendees }: Board) {
               canAdd={(a) => {
                 const genders = selectedOccupants.map((o) => o.gender);
                 return partyOf(a).every((m) =>
-                  fitsRoom(m.gender, selected.restriction, genders),
+                  fitsRoom(m.gender, selected, genders),
                 );
               }}
               detail={(a) => {
@@ -286,5 +316,39 @@ export function AdminRoomsClient({ rooms, attendees }: Board) {
         )}
       </Drawer>
     </div>
+  );
+}
+
+// Se vuelve a montar al cambiar la habitación o su capacidad
+function CapacityField({
+  capacity,
+  disabled,
+  onSave,
+}: {
+  capacity: number;
+  disabled: boolean;
+  onSave: (capacity: number) => void;
+}) {
+  const [value, setValue] = React.useState(String(capacity));
+  return (
+    <form
+      className="flex items-end gap-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        onSave(Number(value));
+      }}
+    >
+      <Input
+        label="Capacidad"
+        type="number"
+        min={1}
+        required
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+      />
+      <Button type="submit" disabled={disabled || Number(value) === capacity}>
+        Guardar
+      </Button>
+    </form>
   );
 }

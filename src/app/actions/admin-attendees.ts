@@ -88,7 +88,7 @@ export async function updateAttendee(
       });
       const fits = fitsRoom(
         data.gender,
-        room?.restriction ?? null,
+        room ?? null,
         roommates.map((r) => r.gender),
       );
       if (!fits) {

@@ -186,7 +186,7 @@ export async function updateStaff(
       columns: { gender: true },
     });
     const genders = roommates.map((r) => r.gender);
-    if (!fitsRoom(gender, room?.restriction ?? null, genders)) {
+    if (!fitsRoom(gender, room ?? null, genders)) {
       return { success: false, error: "Quítalo primero de su habitación." };
     }
   }
