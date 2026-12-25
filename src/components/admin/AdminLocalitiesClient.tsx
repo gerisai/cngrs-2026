@@ -1,13 +1,22 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { AlertCircle, Building2, Check, Pencil, Plus, Trash2, X } from "lucide-react";
+import {
+  AlertCircle,
+  Building2,
+  Check,
+  Pencil,
+  Plus,
+  Trash2,
+  X,
+} from "lucide-react";
 import * as React from "react";
 import {
   createLocality,
   deleteLocality,
   updateLocality,
 } from "@/app/actions/admin";
+import { WriteOnly } from "@/components/admin/CanWrite";
 import { DashboardCard } from "@/components/dashboard/DashboardCard";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
@@ -273,7 +282,12 @@ export function AdminLocalitiesClient({
     setLocalities((prev) =>
       prev.map((l) =>
         l.id === id
-          ? { ...l, name: editData.name, state: editData.state, country: editData.country }
+          ? {
+              ...l,
+              name: editData.name,
+              state: editData.state,
+              country: editData.country,
+            }
           : l,
       ),
     );
@@ -316,9 +330,7 @@ export function AdminLocalitiesClient({
   }, [localities, filterCountry, filterState]);
 
   // Group filtered localities by country
-  const visibleCountries = filterCountry
-    ? [filterCountry]
-    : COUNTRIES;
+  const visibleCountries = filterCountry ? [filterCountry] : COUNTRIES;
 
   return (
     <div className="p-4 sm:p-8 space-y-8">
@@ -334,68 +346,73 @@ export function AdminLocalitiesClient({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
         {/* Sidebar: Add New */}
         <div className="lg:col-span-4">
-          <DashboardCard title="Agregar Sede/Distrito">
-            <div className="space-y-4">
-              <Select
-                label="País"
-                options={COUNTRIES.map((c) => ({ value: c, label: c }))}
-                value={newLocality.country}
-                onChange={(e) =>
-                  setNewLocality({
-                    ...newLocality,
-                    country: e.target.value,
-                    state: "",
-                  })
-                }
-              />
-              <SearchableSelect
-                label="Estado / Departamento"
-                placeholder="Busca tu estado..."
-                options={statesOptions}
-                value={showManualState ? "Otro" : newLocality.state}
-                onChange={(val) => {
-                  if (val === "Otro") {
-                    setShowManualState(true);
-                    setNewLocality({ ...newLocality, state: "" });
-                  } else {
-                    setShowManualState(false);
-                    setNewLocality({ ...newLocality, state: val });
+          <WriteOnly>
+            <DashboardCard title="Agregar Sede/Distrito">
+              <div className="space-y-4">
+                <Select
+                  label="País"
+                  options={COUNTRIES.map((c) => ({ value: c, label: c }))}
+                  value={newLocality.country}
+                  onChange={(e) =>
+                    setNewLocality({
+                      ...newLocality,
+                      country: e.target.value,
+                      state: "",
+                    })
                   }
-                }}
-              />
-              {showManualState && (
-                <motion.div
-                  initial={{ opacity: 0, y: -10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                >
-                  <Input
-                    label="Escribe el Estado"
-                    placeholder="Nombre del estado"
-                    value={newLocality.state}
-                    onChange={(e) =>
-                      setNewLocality({ ...newLocality, state: e.target.value })
+                />
+                <SearchableSelect
+                  label="Estado / Departamento"
+                  placeholder="Busca tu estado..."
+                  options={statesOptions}
+                  value={showManualState ? "Otro" : newLocality.state}
+                  onChange={(val) => {
+                    if (val === "Otro") {
+                      setShowManualState(true);
+                      setNewLocality({ ...newLocality, state: "" });
+                    } else {
+                      setShowManualState(false);
+                      setNewLocality({ ...newLocality, state: val });
                     }
-                  />
-                </motion.div>
-              )}
-              <Input
-                label="Nombre de la Localidad"
-                placeholder="Ej. Guadalajara, Santa Tecla..."
-                value={newLocality.name}
-                onChange={(e) =>
-                  setNewLocality({ ...newLocality, name: e.target.value })
-                }
-              />
-              <Button
-                onClick={handleAdd}
-                disabled={isAdding || !newLocality.name || !newLocality.state}
-                className="w-full h-12 shadow-lg shadow-primary/20 font-black uppercase text-xs tracking-widest mt-2"
-              >
-                <Plus size={18} className="mr-2" />
-                Registrar Localidad
-              </Button>
-            </div>
-          </DashboardCard>
+                  }}
+                />
+                {showManualState && (
+                  <motion.div
+                    initial={{ opacity: 0, y: -10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                  >
+                    <Input
+                      label="Escribe el Estado"
+                      placeholder="Nombre del estado"
+                      value={newLocality.state}
+                      onChange={(e) =>
+                        setNewLocality({
+                          ...newLocality,
+                          state: e.target.value,
+                        })
+                      }
+                    />
+                  </motion.div>
+                )}
+                <Input
+                  label="Nombre de la Localidad"
+                  placeholder="Ej. Guadalajara, Santa Tecla..."
+                  value={newLocality.name}
+                  onChange={(e) =>
+                    setNewLocality({ ...newLocality, name: e.target.value })
+                  }
+                />
+                <Button
+                  onClick={handleAdd}
+                  disabled={isAdding || !newLocality.name || !newLocality.state}
+                  className="w-full h-12 shadow-lg shadow-primary/20 font-black uppercase text-xs tracking-widest mt-2"
+                >
+                  <Plus size={18} className="mr-2" />
+                  Registrar Localidad
+                </Button>
+              </div>
+            </DashboardCard>
+          </WriteOnly>
         </div>
 
         {/* Main: List by Country */}
@@ -420,7 +437,12 @@ export function AdminLocalitiesClient({
               <Select
                 label="Filtrar por Estado"
                 options={[
-                  { value: "", label: filterCountry ? "Todos los estados" : "Selecciona un país" },
+                  {
+                    value: "",
+                    label: filterCountry
+                      ? "Todos los estados"
+                      : "Selecciona un país",
+                  },
                   ...filterStateOptions.map((s) => ({
                     value: s.value,
                     label: s.label,
@@ -530,20 +552,22 @@ export function AdminLocalitiesClient({
                             </p>
                           </div>
                         </div>
-                        <div className="flex items-center gap-1">
-                          <button
-                            onClick={() => handleEditStart(loc)}
-                            className="text-gray-300 hover:text-primary transition-colors p-2"
-                          >
-                            <Pencil size={14} />
-                          </button>
-                          <button
-                            onClick={() => handleDelete(loc.id)}
-                            className="text-gray-300 hover:text-red-500 transition-colors p-2"
-                          >
-                            <Trash2 size={16} />
-                          </button>
-                        </div>
+                        <WriteOnly>
+                          <div className="flex items-center gap-1">
+                            <button
+                              onClick={() => handleEditStart(loc)}
+                              className="text-gray-300 hover:text-primary transition-colors p-2"
+                            >
+                              <Pencil size={14} />
+                            </button>
+                            <button
+                              onClick={() => handleDelete(loc.id)}
+                              className="text-gray-300 hover:text-red-500 transition-colors p-2"
+                            >
+                              <Trash2 size={16} />
+                            </button>
+                          </div>
+                        </WriteOnly>
                       </motion.div>
                     ),
                   )}

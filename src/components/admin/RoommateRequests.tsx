@@ -4,6 +4,7 @@ import { Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import * as React from "react";
 import { type getRoomsBoard, saveRoommateRequest } from "@/app/actions/rooms";
+import { useCanWrite, WriteOnly } from "@/components/admin/CanWrite";
 import { MemberManager } from "@/components/admin/MemberManager";
 import { DashboardCard } from "@/components/dashboard/DashboardCard";
 import { Button } from "@/components/ui/Button";
@@ -22,6 +23,7 @@ export function RoommateRequests({ rooms, attendees }: Board) {
   const router = useRouter();
   const [draft, setDraft] = React.useState<Draft | null>(null);
   const [error, setError] = React.useState("");
+  const canWrite = useCanWrite();
   const [isSaving, startSaving] = React.useTransition();
 
   // Sin Map.groupBy: falta en navegadores de hace poco
@@ -65,12 +67,14 @@ export function RoommateRequests({ rooms, attendees }: Board) {
         <h2 className="text-sm font-black text-secondary uppercase">
           Peticiones para quedarse juntos
         </h2>
-        <Button
-          size="sm"
-          onClick={() => open({ groupId: null, memberIds: [] })}
-        >
-          <Plus size={14} className="mr-1" /> Nueva petición
-        </Button>
+        <WriteOnly>
+          <Button
+            size="sm"
+            onClick={() => open({ groupId: null, memberIds: [] })}
+          >
+            <Plus size={14} className="mr-1" /> Nueva petición
+          </Button>
+        </WriteOnly>
       </div>
 
       {groups.size === 0 && (
@@ -104,7 +108,13 @@ export function RoommateRequests({ rooms, attendees }: Board) {
       <Drawer
         isOpen={!!draft}
         onClose={() => open(null)}
-        title={draft?.groupId ? "Editar petición" : "Nueva petición"}
+        title={
+          !canWrite
+            ? "Petición"
+            : draft?.groupId
+              ? "Editar petición"
+              : "Nueva petición"
+        }
       >
         {draft && (
           <div className="space-y-8">
@@ -146,23 +156,25 @@ export function RoommateRequests({ rooms, attendees }: Board) {
               }
             />
 
-            <div className="flex gap-3">
-              <Button
-                disabled={isSaving || draft.memberIds.length < 2}
-                onClick={() => save(draft.memberIds)}
-              >
-                Guardar petición
-              </Button>
-              {draft.groupId && (
+            <WriteOnly>
+              <div className="flex gap-3">
                 <Button
-                  variant="outline"
-                  disabled={isSaving}
-                  onClick={() => save([])}
+                  disabled={isSaving || draft.memberIds.length < 2}
+                  onClick={() => save(draft.memberIds)}
                 >
-                  Eliminar
+                  Guardar petición
                 </Button>
-              )}
-            </div>
+                {draft.groupId && (
+                  <Button
+                    variant="outline"
+                    disabled={isSaving}
+                    onClick={() => save([])}
+                  >
+                    Eliminar
+                  </Button>
+                )}
+              </div>
+            </WriteOnly>
           </div>
         )}
       </Drawer>

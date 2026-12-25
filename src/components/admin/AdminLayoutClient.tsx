@@ -1,9 +1,9 @@
 "use client";
 
 import {
-  Bell,
   Banknote,
   BedDouble,
+  Bell,
   Building2,
   Calendar,
   CreditCard,
@@ -16,13 +16,15 @@ import {
   Users,
 } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
-import * as React from "react";
+import type * as React from "react";
 import { logoutUser } from "@/app/actions/auth";
+import { CanWriteProvider } from "@/components/admin/CanWrite";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/utils";
 
 interface AdminLayoutClientProps {
   children: React.ReactNode;
+  canWrite: boolean;
   navItems: Array<{
     icon: string;
     label: string;
@@ -47,6 +49,7 @@ const iconMap: Record<string, React.ReactNode> = {
 
 export default function AdminLayoutClient({
   children,
+  canWrite,
   navItems,
 }: AdminLayoutClientProps) {
   const router = useRouter();
@@ -130,7 +133,9 @@ export default function AdminLayoutClient({
           ))}
         </div>
 
-        <div className="flex-1 w-full max-w-7xl mx-auto">{children}</div>
+        <div className="flex-1 w-full max-w-7xl mx-auto">
+          <CanWriteProvider value={canWrite}>{children}</CanWriteProvider>
+        </div>
       </div>
     </div>
   );

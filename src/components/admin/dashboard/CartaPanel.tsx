@@ -6,6 +6,7 @@ import {
   deleteCartaResponsivaTemplate,
   uploadCartaResponsivaTemplate,
 } from "@/app/actions/admin";
+import { WriteOnly } from "@/components/admin/CanWrite";
 import { DashboardCard } from "@/components/dashboard/DashboardCard";
 import { Button } from "@/components/ui/Button";
 
@@ -71,13 +72,15 @@ export function CartaPanel({ initialUrl }: Props) {
                 </a>
               </div>
             </div>
-            <button
-              type="button"
-              onClick={handleDeleteCarta}
-              className="text-gray-300 hover:text-red-500 transition-colors p-2"
-            >
-              <Trash2 size={16} />
-            </button>
+            <WriteOnly>
+              <button
+                type="button"
+                onClick={handleDeleteCarta}
+                className="text-gray-300 hover:text-red-500 transition-colors p-2"
+              >
+                <Trash2 size={16} />
+              </button>
+            </WriteOnly>
           </div>
         ) : (
           <div className="p-3 bg-gray-50 border border-dashed border-gray-200 rounded-xl text-center">
@@ -101,23 +104,25 @@ export function CartaPanel({ initialUrl }: Props) {
           </p>
         )}
 
-        <div className="flex gap-2">
-          <Button
-            variant="outline"
-            className="flex-1 h-10 font-black uppercase text-[10px] tracking-widest"
-            onClick={() => cartaInputRef.current?.click()}
-          >
-            Seleccionar PDF
-          </Button>
-          <Button
-            className="flex-1 h-10 shadow-lg shadow-primary/20 font-black uppercase text-[10px] tracking-widest"
-            onClick={handleUploadCarta}
-            disabled={!cartaFile || isUploadingCarta}
-          >
-            <Upload size={14} className="mr-2" />
-            {isUploadingCarta ? "Subiendo..." : "Subir"}
-          </Button>
-        </div>
+        <WriteOnly>
+          <div className="flex gap-2">
+            <Button
+              variant="outline"
+              className="flex-1 h-10 font-black uppercase text-[10px] tracking-widest"
+              onClick={() => cartaInputRef.current?.click()}
+            >
+              Seleccionar PDF
+            </Button>
+            <Button
+              className="flex-1 h-10 shadow-lg shadow-primary/20 font-black uppercase text-[10px] tracking-widest"
+              onClick={handleUploadCarta}
+              disabled={!cartaFile || isUploadingCarta}
+            >
+              <Upload size={14} className="mr-2" />
+              {isUploadingCarta ? "Subiendo..." : "Subir"}
+            </Button>
+          </div>
+        </WriteOnly>
       </div>
     </DashboardCard>
   );

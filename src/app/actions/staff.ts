@@ -6,21 +6,29 @@ import { and, asc, eq, inArray, ne } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db";
 import { rooms, users } from "@/db/schema";
-import { requireAdmin, requireSuperAdmin } from "@/lib/admin-auth";
+import { requireSuperAdmin, requireViewer } from "@/lib/admin-auth";
 import { auditStatement } from "@/lib/audit";
 import { diffChanges } from "@/lib/diff-changes";
 import { isPhoneTaken } from "@/lib/registration";
-import { STAFF_ROLES } from "@/lib/roles";
+import { PANEL_ROLES, STAFF_ROLES } from "@/lib/roles";
 import { fitsRoom } from "@/lib/rooms";
 
 type Result = { success: true } | { success: false; error: string };
 
-// El staff son las cuentas de administrador. De ellas solo importa lo necesario
-// para hospedarlas. Cualquier admin las consulta; solo un superadmin las cambia.
-export async function getStaff() {
-  const admin = await requireAdmin();
+// El staff son las cuentas de administrador y Seguridad las de solo lectura.
+// De ellas solo importa lo necesario para hospedarlas. Cualquiera con acceso al
+// panel las consulta; solo un superadmin las cambia.
+export type StaffGroup = "staff" | "seguridad";
+
+const GROUP_ROLE = { staff: "admin", seguridad: "seguridad" } as const;
+
+export async function getStaff(group: StaffGroup = "staff") {
+  const admin = await requireViewer();
   const staff = await db.query.users.findMany({
-    where: inArray(users.role, [...STAFF_ROLES]),
+    where:
+      group === "seguridad"
+        ? eq(users.role, "seguridad")
+        : inArray(users.role, [...STAFF_ROLES]),
     columns: {
       id: true,
       firstName: true,
@@ -32,6 +40,7 @@ export async function getStaff() {
     orderBy: [asc(users.firstName), asc(users.lastName)],
   });
   return {
+    group,
     canManage: admin.role === "superadmin",
     staff: staff.map((person) => ({
       ...person,
@@ -69,10 +78,11 @@ function validateStaff(
   return { ok: true, data };
 }
 
-// Da de alta a un miembro (como admin) con una contraseña temporal que deberá
-// cambiar al entrar
+// Da de alta a un miembro con una contraseña temporal que deberá cambiar al
+// entrar
 export async function createStaff(
   input: StaffInput,
+  group: StaffGroup = "staff",
 ): Promise<
   { success: true; tempPassword: string } | { success: false; error: string }
 > {
@@ -93,7 +103,7 @@ export async function createStaff(
         id,
         password: await bcrypt.hash(tempPassword, 10),
         passwordResetRequired: true,
-        role: "admin",
+        role: group === "seguridad" ? GROUP_ROLE.seguridad : GROUP_ROLE.staff,
         // Datos de asistente que al staff no se le piden
         age: 0,
         shirtSize: "N/A",
@@ -108,7 +118,7 @@ export async function createStaff(
         entity: "user",
         entityId: id,
         action: "create",
-        changes: data,
+        changes: { ...data, group },
       }),
     ]);
   } catch (error) {
@@ -134,7 +144,7 @@ export async function updateStaff(
   const { gender } = data;
 
   const current = await db.query.users.findFirst({
-    where: and(eq(users.id, userId), inArray(users.role, [...STAFF_ROLES])),
+    where: and(eq(users.id, userId), inArray(users.role, [...PANEL_ROLES])),
     columns: {
       firstName: true,
       lastName: true,
@@ -190,6 +200,43 @@ export async function updateStaff(
       entityId: userId,
       action: "update",
       changes,
+    }),
+  ]);
+
+  revalidatePath("/admin/users");
+  revalidatePath("/admin/rooms");
+  return { success: true };
+}
+
+// Pasa a un miembro entre Staff (puede cambiar cosas) y Seguridad (solo lee). El
+// superadmin no se mueve.
+export async function moveStaff(
+  userId: string,
+  group: StaffGroup,
+): Promise<Result> {
+  const admin = await requireSuperAdmin();
+  if (group !== "staff" && group !== "seguridad") {
+    return { success: false, error: "Grupo inválido." };
+  }
+  const to = GROUP_ROLE[group];
+  const current = await db.query.users.findFirst({
+    where: eq(users.id, userId),
+    columns: { role: true },
+  });
+  if (current?.role !== "admin" && current?.role !== "seguridad") {
+    return { success: false, error: "No se puede mover a esta persona." };
+  }
+  if (current.role === to) return { success: true };
+
+  await db.batch([
+    db.update(users).set({ role: to }).where(eq(users.id, userId)),
+    auditStatement({
+      adminId: admin.id,
+      userId,
+      entity: "user",
+      entityId: userId,
+      action: "update",
+      changes: { role: { from: current.role, to } },
     }),
   ]);
 

@@ -99,6 +99,13 @@
       "when": 1798124759960,
       "tag": "0013_superadmin_role",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1798174918091,
+      "tag": "0014_seguridad_role",
+      "breakpoints": true
     }
   ]
 }

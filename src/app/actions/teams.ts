@@ -4,13 +4,13 @@ import { and, asc, eq, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db";
 import { users } from "@/db/schema";
-import { requireAdmin } from "@/lib/admin-auth";
+import { requireAdmin, requireViewer } from "@/lib/admin-auth";
 import { MONITORS_PER_TEAM, TEAM_IDS, type TeamId } from "@/lib/teams";
 
 type Result = { success: true } | { success: false; error: string };
 
 export async function getTeamsBoard() {
-  await requireAdmin();
+  await requireViewer();
   return await db.query.users.findMany({
     where: eq(users.role, "user"),
     columns: {

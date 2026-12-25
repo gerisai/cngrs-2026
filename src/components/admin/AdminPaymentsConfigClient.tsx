@@ -4,6 +4,7 @@ import { motion } from "framer-motion";
 import { Banknote, Save } from "lucide-react";
 import * as React from "react";
 import { updateSettings } from "@/app/actions/admin";
+import { useCanWrite, WriteOnly } from "@/components/admin/CanWrite";
 import { DashboardCard } from "@/components/dashboard/DashboardCard";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
@@ -23,6 +24,7 @@ export function AdminPaymentsConfigClient({ config }: { config: any }) {
   });
 
   const [isSaving, setIsSaving] = React.useState(false);
+  const canWrite = useCanWrite();
 
   const handleSave = async () => {
     setIsSaving(true);
@@ -46,7 +48,10 @@ export function AdminPaymentsConfigClient({ config }: { config: any }) {
         </h1>
       </header>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+      <fieldset
+        disabled={!canWrite}
+        className="grid grid-cols-1 lg:grid-cols-2 gap-8"
+      >
         <div className="space-y-8">
           <DashboardCard title="Datos para Transferencia (SPEI)">
             <div className="space-y-6">
@@ -114,18 +119,20 @@ export function AdminPaymentsConfigClient({ config }: { config: any }) {
             </div>
           </DashboardCard>
 
-          <div className="pt-4">
-            <Button
-              onClick={handleSave}
-              disabled={isSaving}
-              className="w-full h-14 shadow-2xl shadow-primary/20 font-black uppercase tracking-widest text-sm"
-            >
-              <Save size={20} className="mr-2" />
-              {isSaving ? "Guardando..." : "Guardar Configuración de Pagos"}
-            </Button>
-          </div>
+          <WriteOnly>
+            <div className="pt-4">
+              <Button
+                onClick={handleSave}
+                disabled={isSaving}
+                className="w-full h-14 shadow-2xl shadow-primary/20 font-black uppercase tracking-widest text-sm"
+              >
+                <Save size={20} className="mr-2" />
+                {isSaving ? "Guardando..." : "Guardar Configuración de Pagos"}
+              </Button>
+            </div>
+          </WriteOnly>
         </div>
-      </div>
+      </fieldset>
     </div>
   );
 }

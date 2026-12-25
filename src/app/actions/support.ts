@@ -3,7 +3,7 @@
 import { and, desc, eq, gt } from "drizzle-orm";
 import { db } from "@/db";
 import { settings, supportChats, supportMessages } from "@/db/schema";
-import { requireAdmin } from "@/lib/admin-auth";
+import { requireAdmin, requireViewer } from "@/lib/admin-auth";
 import { checkTelegramConfig, notifyAdmin, telegramHtml } from "@/lib/telegram";
 
 export async function createSupportChat(
@@ -120,7 +120,7 @@ export async function getSupportMessages(chatId: string, afterId?: number) {
 }
 
 export async function getActiveSupportChats() {
-  await requireAdmin();
+  await requireViewer();
   return await db.query.supportChats.findMany({
     where: eq(supportChats.status, "active"),
     with: { messages: true },
@@ -129,7 +129,7 @@ export async function getActiveSupportChats() {
 }
 
 export async function getAllSupportChats() {
-  await requireAdmin();
+  await requireViewer();
   return await db.query.supportChats.findMany({
     with: { messages: true },
     orderBy: [desc(supportChats.updatedAt)],

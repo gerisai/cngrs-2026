@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import * as React from "react";
 import { updateVenue } from "@/app/actions/admin";
+import { useCanWrite, WriteOnly } from "@/components/admin/CanWrite";
 import { DashboardCard } from "@/components/dashboard/DashboardCard";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
@@ -30,6 +31,7 @@ const AVAILABLE_ICONS = [
 export function AdminVenueClient({ initialVenue }: { initialVenue: any }) {
   const [venue, setVenue] = React.useState(initialVenue);
   const [isSaving, setIsSaving] = React.useState(false);
+  const canWrite = useCanWrite();
 
   // Parse services from JSON string
   const [services, setServices] = React.useState<any[]>(() => {
@@ -76,7 +78,10 @@ export function AdminVenueClient({ initialVenue }: { initialVenue: any }) {
         </h1>
       </header>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+      <fieldset
+        disabled={!canWrite}
+        className="grid grid-cols-1 lg:grid-cols-12 gap-8"
+      >
         <div className="lg:col-span-7 space-y-6">
           <DashboardCard title="Información Principal">
             <div className="space-y-6">
@@ -201,16 +206,18 @@ export function AdminVenueClient({ initialVenue }: { initialVenue: any }) {
             </div>
           </DashboardCard>
 
-          <Button
-            onClick={handleSave}
-            disabled={isSaving}
-            className="w-full h-14 shadow-2xl shadow-primary/20 font-black uppercase tracking-widest text-sm"
-          >
-            <Save size={20} className="mr-2" />
-            {isSaving ? "Guardando..." : "Guardar Cambios en Sede"}
-          </Button>
+          <WriteOnly>
+            <Button
+              onClick={handleSave}
+              disabled={isSaving}
+              className="w-full h-14 shadow-2xl shadow-primary/20 font-black uppercase tracking-widest text-sm"
+            >
+              <Save size={20} className="mr-2" />
+              {isSaving ? "Guardando..." : "Guardar Cambios en Sede"}
+            </Button>
+          </WriteOnly>
         </div>
-      </div>
+      </fieldset>
     </div>
   );
 }

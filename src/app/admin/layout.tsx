@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { getSessionUser } from "@/app/actions/auth";
 import AdminLayoutClient from "@/components/admin/AdminLayoutClient";
-import { isAdminRole } from "@/lib/roles";
+import { canWrite, isAdminRole } from "@/lib/roles";
 
 interface AdminLayoutProps {
   children: React.ReactNode;
@@ -22,6 +22,8 @@ export default async function AdminLayout({ children }: AdminLayoutProps) {
   if (user.passwordResetRequired) {
     redirect("/auth/change-password");
   }
+
+  const writer = canWrite(user.role);
 
   const navItems = [
     {
@@ -86,5 +88,15 @@ export default async function AdminLayout({ children }: AdminLayoutProps) {
     },
   ];
 
-  return <AdminLayoutClient navItems={navItems}>{children}</AdminLayoutClient>;
+  return (
+    <AdminLayoutClient
+      canWrite={writer}
+      // El escáner registra llegadas: no sirve sin permiso de escritura
+      navItems={navItems.filter(
+        (item) => writer || item.href !== "/admin/scanner",
+      )}
+    >
+      {children}
+    </AdminLayoutClient>
+  );
 }

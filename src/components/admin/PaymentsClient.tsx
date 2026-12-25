@@ -1,9 +1,10 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { Clock, FileText, AlertCircle } from "lucide-react";
+import { AlertCircle, Clock, FileText } from "lucide-react";
 import * as React from "react";
 import { validatePayment } from "@/app/actions/admin";
+import { WriteOnly } from "@/components/admin/CanWrite";
 import { ReceiptBadge } from "@/components/admin/ReceiptBadge";
 import { DashboardCard } from "@/components/dashboard/DashboardCard";
 import { Button } from "@/components/ui/Button";
@@ -172,23 +173,25 @@ export function PaymentsClient({ initialPayments }: PaymentsClientProps) {
             </div>
           </div>
         </ModalContent>
-        <ModalFooter className="flex gap-3">
-          <Button
-            variant="outline"
-            className="flex-1 text-red-500 hover:bg-red-50"
-            disabled={isProcessing}
-            onClick={handleRejectClick}
-          >
-            Rechazar
-          </Button>
-          <Button
-            className="flex-[2] shadow-lg shadow-primary/20"
-            disabled={isProcessing}
-            onClick={() => handleValidation("completado")}
-          >
-            {isProcessing ? "Procesando..." : "Aprobar Pago"}
-          </Button>
-        </ModalFooter>
+        <WriteOnly>
+          <ModalFooter className="flex gap-3">
+            <Button
+              variant="outline"
+              className="flex-1 text-red-500 hover:bg-red-50"
+              disabled={isProcessing}
+              onClick={handleRejectClick}
+            >
+              Rechazar
+            </Button>
+            <Button
+              className="flex-[2] shadow-lg shadow-primary/20"
+              disabled={isProcessing}
+              onClick={() => handleValidation("completado")}
+            >
+              {isProcessing ? "Procesando..." : "Aprobar Pago"}
+            </Button>
+          </ModalFooter>
+        </WriteOnly>
       </Modal>
 
       {/* Rejection Reason Modal */}

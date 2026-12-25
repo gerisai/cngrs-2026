@@ -2,13 +2,24 @@ import { eq } from "drizzle-orm";
 import { getSessionUser } from "@/app/actions/auth";
 import { db } from "@/db";
 import { users } from "@/db/schema";
-import { isAdminRole } from "@/lib/roles";
+import { canWrite, isAdminRole } from "@/lib/roles";
 
 // Las Server Actions son endpoints públicos: toda acción administrativa debe
-// llamar esto primero. Devuelve el admin en sesión o lanza.
-export async function requireAdmin() {
+// llamar una de estas primero. Devuelven la cuenta en sesión o lanzan.
+
+// Solo para consultar: también deja pasar a Seguridad
+export async function requireViewer() {
   const user = await getSessionUser();
   if (!user || !isAdminRole(user.role)) {
+    throw new Error("No autorizado");
+  }
+  return user;
+}
+
+// Para cualquier cambio
+export async function requireAdmin() {
+  const user = await requireViewer();
+  if (!canWrite(user.role)) {
     throw new Error("No autorizado");
   }
   return user;
@@ -23,7 +34,7 @@ export async function requireSuperAdmin() {
 }
 
 // Para acciones que sirven tanto para asistentes como para staff: tocar una
-// cuenta de staff requiere ser superadmin
+// cuenta de staff o de seguridad requiere ser superadmin
 export async function requireAdminFor(targetId: string) {
   const admin = await requireAdmin();
   const target = await db.query.users.findFirst({

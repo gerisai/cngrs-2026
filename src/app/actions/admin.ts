@@ -24,7 +24,7 @@ import {
   users,
   venues,
 } from "@/db/schema";
-import { requireAdmin, requireAdminFor } from "@/lib/admin-auth";
+import { requireAdmin, requireAdminFor, requireViewer } from "@/lib/admin-auth";
 import { receiptMarker } from "@/lib/receipt-duplicates";
 import {
   getRequiredAmount,
@@ -182,7 +182,7 @@ export async function updateVenue(data: any) {
 
 // --- GESTIÓN DE USUARIOS (ASISTENTES) ---
 export async function getUsers() {
-  await requireAdmin();
+  await requireViewer();
   const attendees = await db.query.users.findMany({
     where: eq(users.role, "user"),
     columns: { password: false },
@@ -276,7 +276,7 @@ export async function updateUserDocument(userId: string, formData: FormData) {
 
 // --- GESTIÓN DE PAGOS ---
 export async function getPendingPayments() {
-  await requireAdmin();
+  await requireViewer();
   const pending = await db.query.payments.findMany({
     where: eq(payments.status, "revision"),
     with: {
@@ -288,7 +288,7 @@ export async function getPendingPayments() {
 }
 
 export async function getRejectedPayments() {
-  await requireAdmin();
+  await requireViewer();
   // Usuarios que ya tienen al menos un pago validado (no hay que contactarlos)
   const paid = await db
     .selectDistinct({ id: payments.userId })

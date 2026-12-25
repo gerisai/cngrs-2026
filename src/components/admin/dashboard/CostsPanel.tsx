@@ -1,6 +1,7 @@
 "use client";
 
 import { Save } from "lucide-react";
+import { useCanWrite, WriteOnly } from "@/components/admin/CanWrite";
 import { DashboardCard } from "@/components/dashboard/DashboardCard";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
@@ -10,10 +11,11 @@ type Props = { form: ReturnType<typeof useSettingsForm> };
 
 export function CostsPanel({ form }: Props) {
   const { prices, setPrices, isSaving, handleSavePrices } = form;
+  const canWrite = useCanWrite();
 
   return (
     <DashboardCard title="Costos y Comisiones">
-      <div className="space-y-4">
+      <fieldset disabled={!canWrite} className="space-y-4">
         <div className="grid grid-cols-2 gap-4">
           <Input
             label="Pago Completo"
@@ -60,15 +62,17 @@ export function CostsPanel({ form }: Props) {
             className="opacity-60 bg-gray-50"
           />
         </div>
-        <Button
-          className="w-full mt-2 shadow-lg shadow-primary/20 font-black uppercase text-[10px] tracking-widest"
-          onClick={handleSavePrices}
-          disabled={isSaving}
-        >
-          <Save size={16} className="mr-2" />
-          Actualizar Costos
-        </Button>
-      </div>
+        <WriteOnly>
+          <Button
+            className="w-full mt-2 shadow-lg shadow-primary/20 font-black uppercase text-[10px] tracking-widest"
+            onClick={handleSavePrices}
+            disabled={isSaving}
+          >
+            <Save size={16} className="mr-2" />
+            Actualizar Costos
+          </Button>
+        </WriteOnly>
+      </fieldset>
     </DashboardCard>
   );
 }

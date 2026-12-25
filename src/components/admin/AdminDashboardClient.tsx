@@ -1,6 +1,7 @@
 "use client";
 
 import type { AdminStats } from "@/app/actions/admin-stats";
+import { WriteOnly } from "@/components/admin/CanWrite";
 import { CapacityCard } from "@/components/admin/dashboard/CapacityCard";
 import { CartaPanel } from "@/components/admin/dashboard/CartaPanel";
 import { CostsPanel } from "@/components/admin/dashboard/CostsPanel";
@@ -56,7 +57,9 @@ export function AdminDashboardClient({
 
           <RejectedPaymentsCard payments={rejectedPayments} />
 
-          <TermsPanel form={settingsForm} />
+          <WriteOnly>
+            <TermsPanel form={settingsForm} />
+          </WriteOnly>
         </div>
 
         <div className="lg:col-span-4 space-y-8">

@@ -10,8 +10,10 @@ export default async function AdminUsersPage({
 }: {
   searchParams: Promise<{ view?: string }>;
 }) {
-  if ((await searchParams).view === "staff") {
-    return <AdminStaffClient {...(await getStaff())} />;
+  const { view } = await searchParams;
+  if (view === "staff" || view === "seguridad") {
+    // La llave evita que un panel abierto pase de una pestaña a la otra
+    return <AdminStaffClient key={view} {...(await getStaff(view))} />;
   }
 
   const [users, localities] = await Promise.all([getUsers(), getLocalities()]);

@@ -16,6 +16,7 @@ import {
   sendSupportMessage,
   updateTelegramConfig,
 } from "@/app/actions/support";
+import { WriteOnly } from "@/components/admin/CanWrite";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { cn } from "@/lib/utils";
@@ -199,67 +200,69 @@ export function AdminSoporteClient({
       </header>
 
       {/* Telegram Config Section */}
-      <div
-        className={cn(
-          "bg-white rounded-[2rem] shadow-xl border border-gray-100 p-5 md:p-6",
-          selectedChatId && "hidden md:block",
-        )}
-      >
-        <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-          <div className="flex-1 space-y-2">
-            <div className="flex items-center gap-2">
-              <MessageCircle size={16} className="text-blue-500" />
-              <span className="text-[10px] font-black text-secondary uppercase tracking-widest">
-                Notificaciones Telegram
-              </span>
-            </div>
-            {telegramError && (
-              <p role="alert" className="text-xs font-bold text-red-500">
-                {telegramError}
-              </p>
-            )}
-            {isEditingTelegram ? (
-              <div className="flex flex-col sm:flex-row gap-2">
-                <Input
-                  placeholder="Bot Token"
-                  value={telegramToken}
-                  onChange={(e) => setTelegramToken(e.target.value)}
-                  className="flex-1 h-9 text-xs"
-                />
-                <Input
-                  placeholder="Chat ID"
-                  value={telegramChatId}
-                  onChange={(e) => setTelegramChatId(e.target.value)}
-                  className="flex-1 h-9 text-xs"
-                />
-                <Button
-                  size="sm"
-                  onClick={handleSaveTelegram}
-                  className="gap-2 shrink-0 h-9"
-                >
-                  <Save size={14} />
-                  Guardar
-                </Button>
+      <WriteOnly>
+        <div
+          className={cn(
+            "bg-white rounded-[2rem] shadow-xl border border-gray-100 p-5 md:p-6",
+            selectedChatId && "hidden md:block",
+          )}
+        >
+          <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+            <div className="flex-1 space-y-2">
+              <div className="flex items-center gap-2">
+                <MessageCircle size={16} className="text-blue-500" />
+                <span className="text-[10px] font-black text-secondary uppercase tracking-widest">
+                  Notificaciones Telegram
+                </span>
               </div>
-            ) : (
-              <div className="flex items-center justify-between h-10 px-4 bg-gray-50 rounded-xl border border-gray-100 w-full">
-                <div className="flex items-center gap-2">
-                  <div className="h-2 w-2 rounded-full bg-green-500 animate-pulse" />
-                  <span className="text-xs font-bold text-gray-500 uppercase tracking-widest">
-                    Bot Conectado
-                  </span>
+              {telegramError && (
+                <p role="alert" className="text-xs font-bold text-red-500">
+                  {telegramError}
+                </p>
+              )}
+              {isEditingTelegram ? (
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <Input
+                    placeholder="Bot Token"
+                    value={telegramToken}
+                    onChange={(e) => setTelegramToken(e.target.value)}
+                    className="flex-1 h-9 text-xs"
+                  />
+                  <Input
+                    placeholder="Chat ID"
+                    value={telegramChatId}
+                    onChange={(e) => setTelegramChatId(e.target.value)}
+                    className="flex-1 h-9 text-xs"
+                  />
+                  <Button
+                    size="sm"
+                    onClick={handleSaveTelegram}
+                    className="gap-2 shrink-0 h-9"
+                  >
+                    <Save size={14} />
+                    Guardar
+                  </Button>
                 </div>
-                <button
-                  onClick={() => setIsEditingTelegram(true)}
-                  className="text-[10px] font-black text-primary uppercase tracking-widest hover:underline"
-                >
-                  Cambiar Configuración
-                </button>
-              </div>
-            )}
+              ) : (
+                <div className="flex items-center justify-between h-10 px-4 bg-gray-50 rounded-xl border border-gray-100 w-full">
+                  <div className="flex items-center gap-2">
+                    <div className="h-2 w-2 rounded-full bg-green-500 animate-pulse" />
+                    <span className="text-xs font-bold text-gray-500 uppercase tracking-widest">
+                      Bot Conectado
+                    </span>
+                  </div>
+                  <button
+                    onClick={() => setIsEditingTelegram(true)}
+                    className="text-[10px] font-black text-primary uppercase tracking-widest hover:underline"
+                  >
+                    Cambiar Configuración
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         </div>
-      </div>
+      </WriteOnly>
 
       {/* Chat area */}
       <div className="bg-white rounded-[2rem] shadow-xl border border-gray-100 overflow-hidden flex flex-col md:flex-row flex-1 min-h-0 md:h-[calc(100vh-320px)] md:min-h-[600px]">
@@ -349,17 +352,19 @@ export function AdminSoporteClient({
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={handleClose}
-                    className="text-red-500 hover:text-red-700 hover:bg-red-50 gap-1.5 h-9"
-                  >
-                    <XCircle size={14} />
-                    <span className="text-[10px] font-black uppercase tracking-widest">
-                      Finalizar conversación
-                    </span>
-                  </Button>
+                  <WriteOnly>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={handleClose}
+                      className="text-red-500 hover:text-red-700 hover:bg-red-50 gap-1.5 h-9"
+                    >
+                      <XCircle size={14} />
+                      <span className="text-[10px] font-black uppercase tracking-widest">
+                        Finalizar conversación
+                      </span>
+                    </Button>
+                  </WriteOnly>
                 </div>
               </div>
 
@@ -389,29 +394,31 @@ export function AdminSoporteClient({
               </div>
 
               {/* Input */}
-              <div className="shrink-0 border-t border-gray-100 p-3 md:p-4 bg-white flex items-center gap-2">
-                <input
-                  type="text"
-                  value={input}
-                  onChange={(e) => setInput(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" && !e.shiftKey) {
-                      e.preventDefault();
-                      handleSend();
-                    }
-                  }}
-                  placeholder="Escribe tu respuesta..."
-                  className="flex-1 h-11 md:h-12 rounded-2xl border border-gray-200 px-4 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all bg-gray-50/50"
-                />
-                <button
-                  type="button"
-                  onClick={handleSend}
-                  disabled={!input.trim() || isSending}
-                  className="h-11 w-11 md:h-12 md:w-12 rounded-2xl bg-primary text-white flex items-center justify-center disabled:opacity-50 cursor-pointer hover:bg-primary/90 transition-all shrink-0 shadow-lg shadow-primary/20"
-                >
-                  <Send size={18} />
-                </button>
-              </div>
+              <WriteOnly>
+                <div className="shrink-0 border-t border-gray-100 p-3 md:p-4 bg-white flex items-center gap-2">
+                  <input
+                    type="text"
+                    value={input}
+                    onChange={(e) => setInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && !e.shiftKey) {
+                        e.preventDefault();
+                        handleSend();
+                      }
+                    }}
+                    placeholder="Escribe tu respuesta..."
+                    className="flex-1 h-11 md:h-12 rounded-2xl border border-gray-200 px-4 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all bg-gray-50/50"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleSend}
+                    disabled={!input.trim() || isSending}
+                    className="h-11 w-11 md:h-12 md:w-12 rounded-2xl bg-primary text-white flex items-center justify-center disabled:opacity-50 cursor-pointer hover:bg-primary/90 transition-all shrink-0 shadow-lg shadow-primary/20"
+                  >
+                    <Send size={18} />
+                  </button>
+                </div>
+              </WriteOnly>
             </>
           ) : (
             <div className="flex-1 flex flex-col items-center justify-center text-center p-8 bg-gray-50/20">

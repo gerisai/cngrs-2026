@@ -7,7 +7,7 @@ import {
 } from "@/app/actions/ocr";
 import { db } from "@/db";
 import { payments, users } from "@/db/schema";
-import { requireAdmin } from "@/lib/admin-auth";
+import { requireViewer } from "@/lib/admin-auth";
 import { ADULT_COMPANION_LIMIT, REGULAR_LIMIT } from "@/lib/capacity";
 import { getRequiredAmount } from "@/lib/registration-status";
 
@@ -65,7 +65,7 @@ function lastDays() {
 }
 
 export async function getAdminStats(): Promise<AdminStats> {
-  await requireAdmin();
+  await requireViewer();
   try {
     const attendee = eq(users.role, "user");
 

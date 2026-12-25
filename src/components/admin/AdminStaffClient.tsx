@@ -1,10 +1,16 @@
 "use client";
 
-import { Eye, Lock, Pencil, Plus, Trash2 } from "lucide-react";
+import { ArrowRightLeft, Eye, Lock, Pencil, Plus, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import * as React from "react";
 import { deleteUser } from "@/app/actions/admin";
-import { createStaff, type getStaff, updateStaff } from "@/app/actions/staff";
+import {
+  createStaff,
+  type getStaff,
+  moveStaff,
+  type StaffGroup,
+  updateStaff,
+} from "@/app/actions/staff";
 import { PasswordResetModal } from "@/components/admin/PasswordResetModal";
 import { PeopleTabs } from "@/components/admin/PeopleTabs";
 import { DashboardCard } from "@/components/dashboard/DashboardCard";
@@ -32,7 +38,10 @@ const HEADER_CLASS =
 const FOOTER_BUTTON =
   "rounded-2xl h-12 font-black uppercase text-[10px] tracking-widest transition-all";
 
-export function AdminStaffClient({ staff, canManage }: Board) {
+export function AdminStaffClient({ group, staff, canManage }: Board) {
+  const isSecurity = group === "seguridad";
+  const groupName = isSecurity ? "Seguridad" : "Staff";
+  const otherGroup: StaffGroup = isSecurity ? "staff" : "seguridad";
   const router = useRouter();
   const [selectedId, setSelectedId] = React.useState<string | null>(null);
   const selected = staff.find((p) => p.id === selectedId) ?? null;
@@ -40,15 +49,31 @@ export function AdminStaffClient({ staff, canManage }: Board) {
   const [isResetting, setIsResetting] = React.useState(false);
   const [isCreating, setIsCreating] = React.useState(false);
   const [searchTerm, setSearchTerm] = React.useState("");
+  const [genderFilter, setGenderFilter] = React.useState("");
   const filteredStaff = staff.filter(
     (p) =>
-      textKey(`${p.firstName} ${p.lastName}`).includes(textKey(searchTerm)) ||
-      p.phone.includes(searchTerm),
+      (!genderFilter || p.gender === genderFilter) &&
+      (textKey(`${p.firstName} ${p.lastName}`).includes(textKey(searchTerm)) ||
+        p.phone.includes(searchTerm)),
   );
 
   const handleDelete = async (id: string) => {
     if (!confirm("¿Seguro que quieres eliminar a este miembro?")) return;
     const result = await deleteUser(id);
+    if (!result.success) {
+      alert(result.error);
+      return;
+    }
+    setSelectedId(null);
+    router.refresh();
+  };
+
+  const handleMove = async (id: string) => {
+    const warning = isSecurity
+      ? "¿Pasar a Staff? Podrá hacer cambios en el panel."
+      : "¿Pasar a Seguridad? Ya solo podrá consultar el panel.";
+    if (!confirm(warning)) return;
+    const result = await moveStaff(id, otherGroup);
     if (!result.success) {
       alert(result.error);
       return;
@@ -65,7 +90,7 @@ export function AdminStaffClient({ staff, canManage }: Board) {
             Base de Datos
           </p>
           <h1 className="text-3xl md:text-4xl font-black text-secondary uppercase tracking-tighter">
-            Equipo de <span className="text-primary">Staff</span>
+            Equipo de <span className="text-primary">{groupName}</span>
           </h1>
         </div>
         {canManage && (
@@ -78,17 +103,31 @@ export function AdminStaffClient({ staff, canManage }: Board) {
         )}
       </header>
 
-      <PeopleTabs active="staff" />
+      <PeopleTabs active={group} />
 
       <DashboardCard>
         <div className="mb-8 space-y-4">
-          <Input
-            aria-label="Buscar miembros del staff"
-            placeholder="Buscar por nombre o teléfono..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="max-w-md"
-          />
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <div className="xl:col-span-2">
+              <Input
+                aria-label={`Buscar miembros de ${groupName}`}
+                placeholder="Buscar por nombre o teléfono..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+              />
+            </div>
+            <Select
+              aria-label="Filtrar por género"
+              options={[
+                { value: "", label: "Todos los géneros" },
+                { value: "M", label: "Masculino" },
+                { value: "F", label: "Femenino" },
+                { value: "Otro", label: "Otro" },
+              ]}
+              value={genderFilter}
+              onChange={(e) => setGenderFilter(e.target.value)}
+            />
+          </div>
           <p aria-live="polite" className="text-sm font-bold text-gray-500">
             <span className="text-secondary">{filteredStaff.length}</span> de{" "}
             {staff.length} miembros
@@ -143,7 +182,7 @@ export function AdminStaffClient({ staff, canManage }: Board) {
         onClose={() => setSelectedId(null)}
         title={
           <span className="uppercase tracking-tighter">
-            Detalles del <span className="text-primary">Staff</span>
+            Detalles de <span className="text-primary">{groupName}</span>
           </span>
         }
         footer={
@@ -156,6 +195,16 @@ export function AdminStaffClient({ staff, canManage }: Board) {
                   onClick={() => setIsEditing(true)}
                 >
                   <Pencil size={16} className="mr-2" /> Editar Datos
+                </Button>
+              )}
+              {canManage && !selected.isSelf && (
+                <Button
+                  variant="outline"
+                  className={`w-full ${FOOTER_BUTTON}`}
+                  onClick={() => handleMove(selected.id)}
+                >
+                  <ArrowRightLeft size={16} className="mr-2" /> Mover a{" "}
+                  {isSecurity ? "Staff" : "Seguridad"}
                 </Button>
               )}
               <div className="flex gap-3 w-full">
@@ -234,6 +283,7 @@ export function AdminStaffClient({ staff, canManage }: Board) {
 
       {isCreating && (
         <StaffFormModal
+          group={group}
           onClose={() => setIsCreating(false)}
           onSaved={() => router.refresh()}
         />
@@ -241,6 +291,7 @@ export function AdminStaffClient({ staff, canManage }: Board) {
 
       {selected && isEditing && (
         <StaffFormModal
+          group={group}
           person={selected}
           onClose={() => setIsEditing(false)}
           onSaved={() => router.refresh()}
@@ -258,10 +309,13 @@ export function AdminStaffClient({ staff, canManage }: Board) {
 
 // Se monta al abrir, así el formulario parte de los datos vigentes
 function StaffFormModal({
+  group,
   person,
   onClose,
   onSaved,
 }: {
+  /** Grupo en el que se da de alta. */
+  group: StaffGroup;
   /** Sin persona, el formulario da de alta a una nueva. */
   person?: Person;
   onClose: () => void;
@@ -292,7 +346,7 @@ function StaffFormModal({
         }
         onClose();
       } else {
-        const result = await createStaff(form);
+        const result = await createStaff(form, group);
         if (!result.success) {
           setError(result.error);
           return;

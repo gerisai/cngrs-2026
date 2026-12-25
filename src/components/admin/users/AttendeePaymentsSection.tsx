@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import * as React from "react";
 import { deletePayment } from "@/app/actions/admin-payments";
+import { WriteOnly } from "@/components/admin/CanWrite";
 import { ReceiptBadge } from "@/components/admin/ReceiptBadge";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/utils";
@@ -55,14 +56,16 @@ export function AttendeePaymentsSection({
           <h4 className="text-[10px] font-black text-primary uppercase tracking-[0.2em] ml-2">
             Historial de Pagos
           </h4>
-          <Button
-            variant="outline"
-            size="sm"
-            className="text-[10px] font-black uppercase tracking-widest"
-            onClick={() => setEditing({ payment: null })}
-          >
-            <Plus size={14} className="mr-1" /> Agregar pago
-          </Button>
+          <WriteOnly>
+            <Button
+              variant="outline"
+              size="sm"
+              className="text-[10px] font-black uppercase tracking-widest"
+              onClick={() => setEditing({ payment: null })}
+            >
+              <Plus size={14} className="mr-1" /> Agregar pago
+            </Button>
+          </WriteOnly>
         </div>
         <div className="space-y-3">
           {payments.length > 0 ? (
@@ -164,22 +167,26 @@ export function AttendeePaymentsSection({
                       >
                         {status.label}
                       </span>
-                      <button
-                        type="button"
-                        title="Editar pago"
-                        onClick={() => setEditing({ payment })}
-                        className="h-8 w-8 rounded-xl bg-gray-50 border border-gray-100 flex items-center justify-center text-gray-400 hover:text-primary hover:border-primary/20 transition-all cursor-pointer"
-                      >
-                        <Pencil size={13} />
-                      </button>
-                      <button
-                        type="button"
-                        title="Eliminar pago"
-                        onClick={() => handleDelete(payment)}
-                        className="h-8 w-8 rounded-xl bg-gray-50 border border-gray-100 flex items-center justify-center text-gray-400 hover:text-red-500 hover:border-red-100 transition-all cursor-pointer"
-                      >
-                        <Trash2 size={13} />
-                      </button>
+                      <WriteOnly>
+                        <button
+                          type="button"
+                          title="Editar pago"
+                          onClick={() => setEditing({ payment })}
+                          className="h-8 w-8 rounded-xl bg-gray-50 border border-gray-100 flex items-center justify-center text-gray-400 hover:text-primary hover:border-primary/20 transition-all cursor-pointer"
+                        >
+                          <Pencil size={13} />
+                        </button>
+                      </WriteOnly>
+                      <WriteOnly>
+                        <button
+                          type="button"
+                          title="Eliminar pago"
+                          onClick={() => handleDelete(payment)}
+                          className="h-8 w-8 rounded-xl bg-gray-50 border border-gray-100 flex items-center justify-center text-gray-400 hover:text-red-500 hover:border-red-100 transition-all cursor-pointer"
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                      </WriteOnly>
                       {payment.proofUrl && payment.status !== "rechazado" && (
                         <a
                           href={payment.proofUrl}

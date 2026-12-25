@@ -9,6 +9,7 @@ import {
   deleteAgendaDay,
   deleteEvent,
 } from "@/app/actions/admin";
+import { WriteOnly } from "@/components/admin/CanWrite";
 import { DashboardCard } from "@/components/dashboard/DashboardCard";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
@@ -112,22 +113,24 @@ export function AdminAgendaClient({
             Gestionar <span className="text-primary">Agenda</span>
           </h1>
         </div>
-        <div className="flex gap-2">
-          <Button
-            onClick={() => setIsDayModalOpen(true)}
-            variant="outline"
-            className="font-black uppercase text-[10px] tracking-widest px-6"
-          >
-            <Calendar size={16} className="mr-2" /> Agregar Día
-          </Button>
-          <Button
-            onClick={() => setIsEventModalOpen(true)}
-            className="font-black uppercase text-[10px] tracking-widest px-8"
-            disabled={initialDays.length === 0}
-          >
-            <Plus size={16} className="mr-2" /> Agregar Evento
-          </Button>
-        </div>
+        <WriteOnly>
+          <div className="flex gap-2">
+            <Button
+              onClick={() => setIsDayModalOpen(true)}
+              variant="outline"
+              className="font-black uppercase text-[10px] tracking-widest px-6"
+            >
+              <Calendar size={16} className="mr-2" /> Agregar Día
+            </Button>
+            <Button
+              onClick={() => setIsEventModalOpen(true)}
+              className="font-black uppercase text-[10px] tracking-widest px-8"
+              disabled={initialDays.length === 0}
+            >
+              <Plus size={16} className="mr-2" /> Agregar Evento
+            </Button>
+          </div>
+        </WriteOnly>
       </header>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
@@ -152,13 +155,15 @@ export function AdminAgendaClient({
                     >
                       {d.label} — {d.date}
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteDay(d.id)}
-                      className="absolute -top-2 -right-2 h-5 w-5 bg-red-500 text-white rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
-                    >
-                      <Trash2 size={10} />
-                    </button>
+                    <WriteOnly>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteDay(d.id)}
+                        className="absolute -top-2 -right-2 h-5 w-5 bg-red-500 text-white rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
+                      >
+                        <Trash2 size={10} />
+                      </button>
+                    </WriteOnly>
                   </div>
                 ))}
               </div>
@@ -198,13 +203,15 @@ export function AdminAgendaClient({
                         </div>
                       </div>
                       <div className="flex gap-2">
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteEvent(event.id)}
-                          className="h-10 w-10 bg-red-50 text-red-600 rounded-xl flex items-center justify-center hover:bg-red-100 transition-colors cursor-pointer"
-                        >
-                          <Trash2 size={18} />
-                        </button>
+                        <WriteOnly>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteEvent(event.id)}
+                            className="h-10 w-10 bg-red-50 text-red-600 rounded-xl flex items-center justify-center hover:bg-red-100 transition-colors cursor-pointer"
+                          >
+                            <Trash2 size={18} />
+                          </button>
+                        </WriteOnly>
                       </div>
                     </div>
                   </motion.div>

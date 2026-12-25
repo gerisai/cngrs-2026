@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils";
 const TABS = [
   { id: "attendees", label: "Asistentes", href: "/admin/users" },
   { id: "staff", label: "Staff", href: "/admin/users?view=staff" },
+  { id: "seguridad", label: "Seguridad", href: "/admin/users?view=seguridad" },
 ] as const;
 
 export function PeopleTabs({

@@ -2,6 +2,7 @@
 
 import { UserMinus, UserPlus } from "lucide-react";
 import * as React from "react";
+import { useCanWrite, WriteOnly } from "@/components/admin/CanWrite";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 
@@ -16,7 +17,7 @@ export interface Member {
   gender: "M" | "F" | "Otro";
   locality: string;
   registrationStatus: string;
-  role?: "admin" | "user" | "superadmin";
+  role?: "admin" | "user" | "superadmin" | "seguridad";
 }
 
 const MAX_RESULTS = 20;
@@ -33,7 +34,7 @@ const describe = (a: Member) => {
     a.gender === "M" ? "Hombre" : a.gender === "F" ? "Mujer" : "Otro";
   return (
     a.role && a.role !== "user"
-      ? ["Staff", gender]
+      ? [a.role === "seguridad" ? "Seguridad" : "Staff", gender]
       : [`${a.age} años`, gender, a.locality, `Pago ${a.registrationStatus}`]
   ).join(" • ");
 };
@@ -76,6 +77,7 @@ export function MemberManager<T extends Member>({
   onRemove: (userId: string) => void;
 }) {
   const [search, setSearch] = React.useState("");
+  const canWrite = useCanWrite();
 
   const members = attendees.filter(isMember);
 
@@ -97,15 +99,19 @@ export function MemberManager<T extends Member>({
 
   const memberRow = (a: T) => (
     <MemberRow key={a.id} attendee={a} note={detail?.(a)}>
-      {memberAction?.(a)}
-      <Button
-        variant="outline"
-        size="sm"
-        disabled={disabled}
-        onClick={() => onRemove(a.id)}
-      >
-        <UserMinus size={14} className="mr-1" /> Quitar
-      </Button>
+      {canWrite && (
+        <>
+          {memberAction?.(a)}
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={disabled}
+            onClick={() => onRemove(a.id)}
+          >
+            <UserMinus size={14} className="mr-1" /> Quitar
+          </Button>
+        </>
+      )}
     </MemberRow>
   );
 
@@ -137,51 +143,53 @@ export function MemberManager<T extends Member>({
         {others.map(memberRow)}
       </div>
 
-      <div className="space-y-3">
-        <h4 className="text-[10px] font-black text-primary uppercase tracking-[0.2em]">
-          Agregar asistente
-        </h4>
-        {fullMessage ? (
-          <p className="text-xs font-bold text-amber-600">{fullMessage}</p>
-        ) : (
-          <>
-            <Input
-              aria-label="Buscar asistente"
-              placeholder="Buscar por nombre, teléfono o localidad..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-            {candidates.slice(0, MAX_RESULTS).map((a) => {
-              const group = currentGroup(a);
-              return (
-                <MemberRow
-                  key={a.id}
-                  attendee={a}
-                  note={[group && `Está en ${group}`, detail?.(a)]
-                    .filter(Boolean)
-                    .join(" • ")}
-                >
-                  <Button
-                    variant={group ? "outline" : "primary"}
-                    size="sm"
-                    disabled={disabled}
-                    onClick={() => onAdd(a.id)}
+      <WriteOnly>
+        <div className="space-y-3">
+          <h4 className="text-[10px] font-black text-primary uppercase tracking-[0.2em]">
+            Agregar asistente
+          </h4>
+          {fullMessage ? (
+            <p className="text-xs font-bold text-amber-600">{fullMessage}</p>
+          ) : (
+            <>
+              <Input
+                aria-label="Buscar asistente"
+                placeholder="Buscar por nombre, teléfono o localidad..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+              {candidates.slice(0, MAX_RESULTS).map((a) => {
+                const group = currentGroup(a);
+                return (
+                  <MemberRow
+                    key={a.id}
+                    attendee={a}
+                    note={[group && `Está en ${group}`, detail?.(a)]
+                      .filter(Boolean)
+                      .join(" • ")}
                   >
-                    <UserPlus size={14} className="mr-1" />
-                    {group ? "Mover" : "Asignar"}
-                  </Button>
-                </MemberRow>
-              );
-            })}
-            <p className="text-[10px] font-bold text-gray-400">
-              {candidates.length === 0
-                ? "No hay resultados."
-                : candidates.length > MAX_RESULTS &&
-                  `Mostrando ${MAX_RESULTS} de ${candidates.length}. Busca para ver a los demás.`}
-            </p>
-          </>
-        )}
-      </div>
+                    <Button
+                      variant={group ? "outline" : "primary"}
+                      size="sm"
+                      disabled={disabled}
+                      onClick={() => onAdd(a.id)}
+                    >
+                      <UserPlus size={14} className="mr-1" />
+                      {group ? "Mover" : "Asignar"}
+                    </Button>
+                  </MemberRow>
+                );
+              })}
+              <p className="text-[10px] font-bold text-gray-400">
+                {candidates.length === 0
+                  ? "No hay resultados."
+                  : candidates.length > MAX_RESULTS &&
+                    `Mostrando ${MAX_RESULTS} de ${candidates.length}. Busca para ver a los demás.`}
+              </p>
+            </>
+          )}
+        </div>
+      </WriteOnly>
     </>
   );
 }

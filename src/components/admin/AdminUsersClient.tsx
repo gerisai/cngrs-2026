@@ -17,6 +17,7 @@ import {
 import { useRouter, useSearchParams } from "next/navigation";
 import * as React from "react";
 import { deleteUser, updateUserDocument } from "@/app/actions/admin";
+import { WriteOnly } from "@/components/admin/CanWrite";
 import { PasswordResetModal } from "@/components/admin/PasswordResetModal";
 import { PeopleTabs } from "@/components/admin/PeopleTabs";
 import {
@@ -558,28 +559,34 @@ export function AdminUsersClient({
         footer={
           selectedUser && (
             <div className="flex flex-col gap-3">
-              <Button
-                variant="outline"
-                className="w-full rounded-2xl h-12 font-black uppercase text-[10px] tracking-widest transition-all"
-                onClick={() => setShowEditModal(true)}
-              >
-                <Pencil size={16} className="mr-2" /> Editar Datos
-              </Button>
+              <WriteOnly>
+                <Button
+                  variant="outline"
+                  className="w-full rounded-2xl h-12 font-black uppercase text-[10px] tracking-widest transition-all"
+                  onClick={() => setShowEditModal(true)}
+                >
+                  <Pencil size={16} className="mr-2" /> Editar Datos
+                </Button>
+              </WriteOnly>
               <div className="flex gap-3 w-full">
-                <Button
-                  variant="outline"
-                  className="flex-1 border-amber-100 text-amber-600 hover:bg-amber-50 rounded-2xl h-12 font-black uppercase text-[10px] tracking-widest transition-all"
-                  onClick={() => setShowPasswordResetModal(true)}
-                >
-                  <Lock size={16} className="mr-2" /> Resetear Contraseña
-                </Button>
-                <Button
-                  variant="outline"
-                  className="flex-1 border-red-100 text-red-500 hover:bg-red-50 rounded-2xl h-12 font-black uppercase text-[10px] tracking-widest transition-all"
-                  onClick={() => handleDelete(selectedUser.id)}
-                >
-                  <Trash2 size={16} className="mr-2" /> Eliminar Asistente
-                </Button>
+                <WriteOnly>
+                  <Button
+                    variant="outline"
+                    className="flex-1 border-amber-100 text-amber-600 hover:bg-amber-50 rounded-2xl h-12 font-black uppercase text-[10px] tracking-widest transition-all"
+                    onClick={() => setShowPasswordResetModal(true)}
+                  >
+                    <Lock size={16} className="mr-2" /> Resetear Contraseña
+                  </Button>
+                </WriteOnly>
+                <WriteOnly>
+                  <Button
+                    variant="outline"
+                    className="flex-1 border-red-100 text-red-500 hover:bg-red-50 rounded-2xl h-12 font-black uppercase text-[10px] tracking-widest transition-all"
+                    onClick={() => handleDelete(selectedUser.id)}
+                  >
+                    <Trash2 size={16} className="mr-2" /> Eliminar Asistente
+                  </Button>
+                </WriteOnly>
                 <Button
                   className="flex-[2] rounded-2xl h-12 font-black uppercase text-[10px] tracking-widest shadow-lg shadow-primary/20"
                   onClick={() => setSelectedId(null)}
@@ -787,43 +794,45 @@ export function AdminUsersClient({
                   )}
                 </div>
 
-                <label
-                  className={cn(
-                    "w-full flex items-center justify-center gap-4 h-20 bg-white border-2 border-dashed rounded-[2rem] cursor-pointer hover:bg-primary/5 transition-all group",
-                    isUploading
-                      ? "border-primary animate-pulse"
-                      : "border-gray-200 hover:border-primary/30",
-                  )}
-                >
-                  {isUploading ? (
-                    <span className="text-[10px] font-black text-primary uppercase tracking-widest">
-                      Subiendo Archivo...
-                    </span>
-                  ) : (
-                    <>
-                      <div className="h-10 w-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary group-hover:scale-110 transition-transform">
-                        <Upload size={20} />
-                      </div>
-                      <div className="text-left">
-                        <p className="text-[10px] font-black text-secondary uppercase tracking-widest">
-                          {selectedUser.age < 18
-                            ? "Cargar Responsiva"
-                            : "Cargar Identificación"}
-                        </p>
-                        <p className="text-[8px] font-bold text-gray-400 uppercase mt-0.5">
-                          Formatos JPG, PNG o PDF
-                        </p>
-                      </div>
-                    </>
-                  )}
-                  <input
-                    type="file"
-                    className="hidden"
-                    accept="image/*,application/pdf"
-                    onChange={handleUploadResponsiva}
-                    disabled={isUploading}
-                  />
-                </label>
+                <WriteOnly>
+                  <label
+                    className={cn(
+                      "w-full flex items-center justify-center gap-4 h-20 bg-white border-2 border-dashed rounded-[2rem] cursor-pointer hover:bg-primary/5 transition-all group",
+                      isUploading
+                        ? "border-primary animate-pulse"
+                        : "border-gray-200 hover:border-primary/30",
+                    )}
+                  >
+                    {isUploading ? (
+                      <span className="text-[10px] font-black text-primary uppercase tracking-widest">
+                        Subiendo Archivo...
+                      </span>
+                    ) : (
+                      <>
+                        <div className="h-10 w-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary group-hover:scale-110 transition-transform">
+                          <Upload size={20} />
+                        </div>
+                        <div className="text-left">
+                          <p className="text-[10px] font-black text-secondary uppercase tracking-widest">
+                            {selectedUser.age < 18
+                              ? "Cargar Responsiva"
+                              : "Cargar Identificación"}
+                          </p>
+                          <p className="text-[8px] font-bold text-gray-400 uppercase mt-0.5">
+                            Formatos JPG, PNG o PDF
+                          </p>
+                        </div>
+                      </>
+                    )}
+                    <input
+                      type="file"
+                      className="hidden"
+                      accept="image/*,application/pdf"
+                      onChange={handleUploadResponsiva}
+                      disabled={isUploading}
+                    />
+                  </label>
+                </WriteOnly>
               </div>
             </div>
           </div>

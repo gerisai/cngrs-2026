@@ -4,7 +4,7 @@ import { asc, eq, inArray, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db";
 import { rooms, users } from "@/db/schema";
-import { requireAdmin } from "@/lib/admin-auth";
+import { requireAdmin, requireViewer } from "@/lib/admin-auth";
 import { fitsRoom, type RoomRestriction } from "@/lib/rooms";
 
 type Result = { success: true } | { success: false; error: string };
@@ -12,7 +12,7 @@ type Result = { success: true } | { success: false; error: string };
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 export async function getRoomsBoard() {
-  await requireAdmin();
+  await requireViewer();
   const [roomList, attendees] = await Promise.all([
     db.select().from(rooms).orderBy(asc(rooms.id)),
     db.query.users.findMany({

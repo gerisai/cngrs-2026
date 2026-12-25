@@ -7,6 +7,7 @@ import {
   type getRoomsBoard,
   setRoomRestriction,
 } from "@/app/actions/rooms";
+import { useCanWrite } from "@/components/admin/CanWrite";
 import { MemberManager } from "@/components/admin/MemberManager";
 import { RoommateRequests } from "@/components/admin/RoommateRequests";
 import { DashboardCard } from "@/components/dashboard/DashboardCard";
@@ -25,6 +26,7 @@ type Attendee = Board["attendees"][number];
 
 export function AdminRoomsClient({ rooms, attendees }: Board) {
   const router = useRouter();
+  const canWrite = useCanWrite();
   const [typeFilter, setTypeFilter] = React.useState("");
   const [availability, setAvailability] = React.useState("");
   const [selectedId, setSelectedId] = React.useState<number | null>(null);
@@ -242,7 +244,7 @@ export function AdminRoomsClient({ rooms, attendees }: Board) {
                 ),
               ]}
               value={selected.restriction ?? ""}
-              disabled={isSaving}
+              disabled={isSaving || !canWrite}
               onChange={(e) =>
                 restrict(
                   selected.id,
