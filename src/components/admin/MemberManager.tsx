@@ -17,10 +17,15 @@ export interface Member {
   gender: "M" | "F" | "Otro";
   locality: string;
   registrationStatus: string;
-  role?: "admin" | "user" | "superadmin" | "seguridad";
+  role?: "admin" | "user" | "superadmin" | "seguridad" | "ponente";
 }
 
 const MAX_RESULTS = 20;
+
+const ROLE_LABELS: Partial<Record<NonNullable<Member["role"]>, string>> = {
+  seguridad: "Seguridad",
+  ponente: "Ponente",
+};
 
 const searchKey = (value: string) =>
   value
@@ -34,7 +39,7 @@ const describe = (a: Member) => {
     a.gender === "M" ? "Hombre" : a.gender === "F" ? "Mujer" : "Otro";
   return (
     a.role && a.role !== "user"
-      ? [a.role === "seguridad" ? "Seguridad" : "Staff", gender]
+      ? [ROLE_LABELS[a.role] ?? "Staff", gender]
       : [`${a.age} años`, gender, a.locality, `Pago ${a.registrationStatus}`]
   ).join(" • ");
 };

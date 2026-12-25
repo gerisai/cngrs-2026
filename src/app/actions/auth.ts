@@ -48,6 +48,11 @@ export async function loginUser(formData: FormData) {
       return { success: false, error: "Credenciales inválidas" };
     }
 
+    // Los ponentes solo existen para hospedarlos: no tienen acceso
+    if (user.role === "ponente") {
+      return { success: false, error: "Credenciales inválidas" };
+    }
+
     await setSessionCookie(user.id, rememberMe);
 
     const isAdmin = isAdminRole(user.role);

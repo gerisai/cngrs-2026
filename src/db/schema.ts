@@ -36,6 +36,7 @@ export const roleEnum = pgEnum("role", [
   "user",
   "superadmin",
   "seguridad",
+  "ponente",
 ]);
 export const chatStatusEnum = pgEnum("chat_status", ["active", "closed"]);
 export const messageSenderEnum = pgEnum("message_sender", ["visitor", "admin"]);

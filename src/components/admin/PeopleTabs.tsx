@@ -5,6 +5,7 @@ const TABS = [
   { id: "attendees", label: "Asistentes", href: "/admin/users" },
   { id: "staff", label: "Staff", href: "/admin/users?view=staff" },
   { id: "seguridad", label: "Seguridad", href: "/admin/users?view=seguridad" },
+  { id: "ponentes", label: "Ponentes", href: "/admin/users?view=ponentes" },
 ] as const;
 
 export function PeopleTabs({

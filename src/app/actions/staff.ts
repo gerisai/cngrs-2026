@@ -6,29 +6,41 @@ import { and, asc, eq, inArray, ne } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db";
 import { rooms, users } from "@/db/schema";
-import { requireSuperAdmin, requireViewer } from "@/lib/admin-auth";
+import {
+  requireAdmin,
+  requireSuperAdmin,
+  requireViewer,
+} from "@/lib/admin-auth";
 import { auditStatement } from "@/lib/audit";
 import { diffChanges } from "@/lib/diff-changes";
 import { isPhoneTaken } from "@/lib/registration";
-import { PANEL_ROLES, STAFF_ROLES } from "@/lib/roles";
+import { canWrite, PANEL_ROLES, STAFF_ROLES } from "@/lib/roles";
 import { fitsRoom } from "@/lib/rooms";
 
 type Result = { success: true } | { success: false; error: string };
 
-// El staff son las cuentas de administrador y Seguridad las de solo lectura.
-// De ellas solo importa lo necesario para hospedarlas. Cualquiera con acceso al
-// panel las consulta; solo un superadmin las cambia.
-export type StaffGroup = "staff" | "seguridad";
+// El staff son las cuentas de administrador, Seguridad las de solo lectura y los
+// ponentes no tienen acceso. De todos solo importa lo necesario para
+// hospedarlos. Cualquiera con acceso al panel los consulta. Las cuentas del panel
+// solo las cambia un superadmin; a los ponentes, cualquier admin.
+export type StaffGroup = "staff" | "seguridad" | "ponentes";
 
-const GROUP_ROLE = { staff: "admin", seguridad: "seguridad" } as const;
+const GROUP_ROLE = {
+  staff: "admin",
+  seguridad: "seguridad",
+  ponentes: "ponente",
+} as const;
+
+const requireManager = (group: StaffGroup) =>
+  group === "ponentes" ? requireAdmin() : requireSuperAdmin();
 
 export async function getStaff(group: StaffGroup = "staff") {
   const admin = await requireViewer();
   const staff = await db.query.users.findMany({
     where:
-      group === "seguridad"
-        ? eq(users.role, "seguridad")
-        : inArray(users.role, [...STAFF_ROLES]),
+      group === "staff"
+        ? inArray(users.role, [...STAFF_ROLES])
+        : eq(users.role, GROUP_ROLE[group]),
     columns: {
       id: true,
       firstName: true,
@@ -41,7 +53,8 @@ export async function getStaff(group: StaffGroup = "staff") {
   });
   return {
     group,
-    canManage: admin.role === "superadmin",
+    canManage:
+      group === "ponentes" ? canWrite(admin.role) : admin.role === "superadmin",
     staff: staff.map((person) => ({
       ...person,
       isSelf: person.id === admin.id,
@@ -86,7 +99,10 @@ export async function createStaff(
 ): Promise<
   { success: true; tempPassword: string } | { success: false; error: string }
 > {
-  const admin = await requireSuperAdmin();
+  if (!Object.hasOwn(GROUP_ROLE, group)) {
+    return { success: false, error: "Grupo inválido." };
+  }
+  const admin = await requireManager(group);
   const validation = validateStaff(input);
   if (!validation.ok) return { success: false, error: validation.error };
   const { data } = validation;
@@ -103,7 +119,7 @@ export async function createStaff(
         id,
         password: await bcrypt.hash(tempPassword, 10),
         passwordResetRequired: true,
-        role: group === "seguridad" ? GROUP_ROLE.seguridad : GROUP_ROLE.staff,
+        role: GROUP_ROLE[group],
         // Datos de asistente que al staff no se le piden
         age: 0,
         shirtSize: "N/A",
@@ -137,14 +153,24 @@ export async function updateStaff(
   userId: string,
   input: StaffInput,
 ): Promise<Result> {
-  const admin = await requireSuperAdmin();
+  // Primero se exige poder cambiar algo; las cuentas del panel piden además ser
+  // superadmin
+  let admin = await requireAdmin();
+  const target = await db.query.users.findFirst({
+    where: eq(users.id, userId),
+    columns: { role: true },
+  });
+  if (target?.role !== "ponente") admin = await requireSuperAdmin();
   const validation = validateStaff(input);
   if (!validation.ok) return { success: false, error: validation.error };
   const { data } = validation;
   const { gender } = data;
 
   const current = await db.query.users.findFirst({
-    where: and(eq(users.id, userId), inArray(users.role, [...PANEL_ROLES])),
+    where: and(
+      eq(users.id, userId),
+      inArray(users.role, [...PANEL_ROLES, "ponente"]),
+    ),
     columns: {
       firstName: true,
       lastName: true,

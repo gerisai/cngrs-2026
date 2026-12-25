@@ -11,7 +11,7 @@ export default async function AdminUsersPage({
   searchParams: Promise<{ view?: string }>;
 }) {
   const { view } = await searchParams;
-  if (view === "staff" || view === "seguridad") {
+  if (view === "staff" || view === "seguridad" || view === "ponentes") {
     // La llave evita que un panel abierto pase de una pestaña a la otra
     return <AdminStaffClient key={view} {...(await getStaff(view))} />;
   }

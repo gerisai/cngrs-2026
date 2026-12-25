@@ -32,6 +32,12 @@ import { textKey } from "@/lib/utils";
 type Board = Awaited<ReturnType<typeof getStaff>>;
 type Person = Board["staff"][number];
 
+const GROUP_NAMES: Record<StaffGroup, string> = {
+  staff: "Staff",
+  seguridad: "Seguridad",
+  ponentes: "Ponentes",
+};
+
 const HEADERS = ["Nombre", "Teléfono", "Habitación"];
 const HEADER_CLASS =
   "px-6 py-4 text-[10px] font-black text-gray-400 uppercase tracking-widest";
@@ -40,7 +46,8 @@ const FOOTER_BUTTON =
 
 export function AdminStaffClient({ group, staff, canManage }: Board) {
   const isSecurity = group === "seguridad";
-  const groupName = isSecurity ? "Seguridad" : "Staff";
+  const isSpeakers = group === "ponentes";
+  const groupName = GROUP_NAMES[group];
   const otherGroup: StaffGroup = isSecurity ? "staff" : "seguridad";
   const router = useRouter();
   const [selectedId, setSelectedId] = React.useState<string | null>(null);
@@ -90,7 +97,8 @@ export function AdminStaffClient({ group, staff, canManage }: Board) {
             Base de Datos
           </p>
           <h1 className="text-3xl md:text-4xl font-black text-secondary uppercase tracking-tighter">
-            Equipo de <span className="text-primary">{groupName}</span>
+            {isSpeakers ? "Lista de " : "Equipo de "}
+            <span className="text-primary">{groupName}</span>
           </h1>
         </div>
         {canManage && (
@@ -197,7 +205,7 @@ export function AdminStaffClient({ group, staff, canManage }: Board) {
                   <Pencil size={16} className="mr-2" /> Editar Datos
                 </Button>
               )}
-              {canManage && !selected.isSelf && (
+              {canManage && !isSpeakers && !selected.isSelf && (
                 <Button
                   variant="outline"
                   className={`w-full ${FOOTER_BUTTON}`}
@@ -210,14 +218,16 @@ export function AdminStaffClient({ group, staff, canManage }: Board) {
               <div className="flex gap-3 w-full">
                 {canManage && (
                   <>
-                    <Button
-                      variant="outline"
-                      className={`flex-1 border-amber-100 text-amber-600 hover:bg-amber-50 ${FOOTER_BUTTON}`}
-                      disabled={selected.isSelf}
-                      onClick={() => setIsResetting(true)}
-                    >
-                      <Lock size={16} className="mr-2" /> Resetear Contraseña
-                    </Button>
+                    {!isSpeakers && (
+                      <Button
+                        variant="outline"
+                        className={`flex-1 border-amber-100 text-amber-600 hover:bg-amber-50 ${FOOTER_BUTTON}`}
+                        disabled={selected.isSelf}
+                        onClick={() => setIsResetting(true)}
+                      >
+                        <Lock size={16} className="mr-2" /> Resetear Contraseña
+                      </Button>
+                    )}
                     <Button
                       variant="outline"
                       className={`flex-1 border-red-100 text-red-500 hover:bg-red-50 ${FOOTER_BUTTON}`}
@@ -349,6 +359,11 @@ function StaffFormModal({
         const result = await createStaff(form, group);
         if (!result.success) {
           setError(result.error);
+          return;
+        }
+        if (group === "ponentes") {
+          onSaved();
+          onClose();
           return;
         }
         setTempPassword(result.tempPassword);
