@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/Modal";
 import { Select } from "@/components/ui/Select";
 import { ROOM_TYPE_LABELS } from "@/lib/rooms";
+import { textKey } from "@/lib/utils";
 
 type Board = Awaited<ReturnType<typeof getStaff>>;
 type Person = Board["staff"][number];
@@ -38,6 +39,12 @@ export function AdminStaffClient({ staff, canManage }: Board) {
   const [isEditing, setIsEditing] = React.useState(false);
   const [isResetting, setIsResetting] = React.useState(false);
   const [isCreating, setIsCreating] = React.useState(false);
+  const [searchTerm, setSearchTerm] = React.useState("");
+  const filteredStaff = staff.filter(
+    (p) =>
+      textKey(`${p.firstName} ${p.lastName}`).includes(textKey(searchTerm)) ||
+      p.phone.includes(searchTerm),
+  );
 
   const handleDelete = async (id: string) => {
     if (!confirm("¿Seguro que quieres eliminar a este miembro?")) return;
@@ -74,9 +81,19 @@ export function AdminStaffClient({ staff, canManage }: Board) {
       <PeopleTabs active="staff" />
 
       <DashboardCard>
-        <p className="mb-6 text-sm font-bold text-gray-500">
-          <span className="text-secondary">{staff.length}</span> miembros
-        </p>
+        <div className="mb-8 space-y-4">
+          <Input
+            aria-label="Buscar miembros del staff"
+            placeholder="Buscar por nombre o teléfono..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            className="max-w-md"
+          />
+          <p aria-live="polite" className="text-sm font-bold text-gray-500">
+            <span className="text-secondary">{filteredStaff.length}</span> de{" "}
+            {staff.length} miembros
+          </p>
+        </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left">
             <thead>
@@ -90,7 +107,7 @@ export function AdminStaffClient({ staff, canManage }: Board) {
               </tr>
             </thead>
             <tbody>
-              {staff.map((person) => (
+              {filteredStaff.map((person) => (
                 <tr
                   key={person.id}
                   className="border-b border-gray-50 hover:bg-gray-50/50 transition-colors"

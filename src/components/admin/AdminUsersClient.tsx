@@ -36,20 +36,12 @@ import { Select } from "@/components/ui/Select";
 import { TeamBadge } from "@/components/ui/TeamBadge";
 import { ROOM_TYPE_LABELS, type RoomType } from "@/lib/rooms";
 import { TEAM_NAMES, type TeamId } from "@/lib/teams";
-import { cn } from "@/lib/utils";
+import { cn, textKey } from "@/lib/utils";
 
 interface AdminUsersClientProps {
   initialUsers: any[];
   localities: Localities;
 }
-
-// Para buscar y agrupar texto libre sin acentos, mayúsculas ni letras decorativas
-const textKey = (value: string) =>
-  value
-    .normalize("NFKD")
-    .replace(/\p{Diacritic}/gu, "")
-    .trim()
-    .toLowerCase();
 
 /** Opciones únicas ordenadas a partir de pares [valor, etiqueta]. */
 const toOptions = (entries: [string, string][]) =>
