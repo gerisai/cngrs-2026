@@ -1,16 +1,26 @@
-// De un solo uso: reparte al azar entre los equipos a los asistentes con pago
-// completado que aún no tienen equipo, equilibrando hombres y mujeres. A quien
-// ya tiene equipo (p. ej. los monitores) no se le mueve, pero sí cuenta.
+// Reparte al azar entre los equipos a los asistentes con pago completado que
+// aún no tienen equipo, equilibrando hombres y mujeres. A quien ya tiene equipo
+// no se le mueve, pero sí cuenta.
 //
-//   node --env-file=.env scripts/assign-teams.mjs           solo muestra el plan
-//   node --env-file=.env scripts/assign-teams.mjs --apply   lo guarda
+// Con --shuffle vuelve a sortear también a quienes ya tienen equipo. Los
+// monitores nunca se mueven, ni quien tiene equipo sin pago completado.
+//
+//   node --env-file=.env scripts/assign-teams.mjs             solo muestra el plan
+//   node --env-file=.env scripts/assign-teams.mjs --apply     lo guarda
+//   node --env-file=.env scripts/assign-teams.mjs --shuffle   plan de re-sorteo
+//   (agrega --apply para guardarlo)
 //
 // Cada ejecución sortea de nuevo: los nombres cambian entre el plan y lo que se
 // guarda, el equilibrio no.
 import { randomInt } from "node:crypto";
 import pg from "pg";
 
-const apply = process.argv.includes("--apply");
+const args = process.argv.slice(2);
+// Un error de dedo no debe cambiar qué se guarda
+const unknown = args.filter((a) => a !== "--apply" && a !== "--shuffle");
+if (unknown.length > 0) throw new Error(`Opción desconocida: ${unknown}`);
+const apply = args.includes("--apply");
+const reshuffle = args.includes("--shuffle");
 const url = process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL;
 if (!url) throw new Error("Falta DATABASE_URL");
 
@@ -45,21 +55,26 @@ try {
   }));
   const byId = new Map(teams.map((t) => [t.id, t]));
 
+  // Quienes entran al sorteo
+  const { rows: pending } = await client.query(
+    `SELECT id, gender::text, team::text AS previous, checked_in_at FROM users
+     WHERE role = 'user' AND registration_status = 'completado'
+       AND (team IS NULL OR ($1 AND NOT is_team_monitor))`,
+    [reshuffle],
+  );
+  const drawn = new Set(pending.map((p) => p.id));
+
+  // Los demás integrantes se quedan donde están y cuentan para el equilibrio
   const { rows: members } = await client.query(
-    `SELECT team::text, gender::text, is_team_monitor FROM users
+    `SELECT id, team::text, gender::text, is_team_monitor FROM users
      WHERE role = 'user' AND team IS NOT NULL`,
   );
-  for (const m of members) {
+  for (const m of members.filter((m) => !drawn.has(m.id))) {
     const team = byId.get(m.team);
     team[m.gender]++;
     team.total++;
     if (m.is_team_monitor) team.monitors++;
   }
-
-  const { rows: pending } = await client.query(
-    `SELECT id, gender::text FROM users
-     WHERE role = 'user' AND team IS NULL AND registration_status = 'completado'`,
-  );
 
   // Cada quien va al equipo con menos personas de su sexo; si empatan, al más
   // chico, y si siguen empatados, al azar
@@ -71,6 +86,7 @@ try {
       team[gender]++;
       team.total++;
       team.added.push(person.id);
+      person.next = team.id;
     }
   }
 
@@ -80,7 +96,7 @@ try {
         t.id,
         {
           monitores: t.monitors,
-          nuevos: t.added.length,
+          sorteados: t.added.length,
           hombres: t.M,
           mujeres: t.F,
           ...(t.Otro > 0 && { otro: t.Otro }),
@@ -89,7 +105,14 @@ try {
       ]),
     ),
   );
-  console.log(`Por asignar: ${pending.length}`);
+  console.log(`En el sorteo: ${pending.length}`);
+  const moved = pending.filter((p) => p.previous && p.previous !== p.next);
+  if (reshuffle) {
+    const seen = moved.filter((p) => p.checked_in_at).length;
+    console.log(`Cambian de equipo: ${moved.length}`);
+    // El equipo se revela al hacer check-in
+    if (seen > 0) console.log(`⚠️  De ellos, ${seen} ya habían visto el suyo.`);
+  }
 
   if (!apply) {
     await client.query("ROLLBACK");
@@ -106,14 +129,17 @@ try {
     for (const team of teams) {
       if (team.added.length === 0) continue;
       await client.query(
-        `WITH moved AS (
+        `WITH previous AS (
+           SELECT id, team FROM users WHERE id = ANY($2::uuid[])
+         ), moved AS (
            UPDATE users SET team = $1::team
-           WHERE id = ANY($2::uuid[]) AND team IS NULL
-           RETURNING id
+           FROM previous
+           WHERE users.id = previous.id AND previous.team IS DISTINCT FROM $1::team
+           RETURNING users.id, previous.team AS from_team
          )
          INSERT INTO admin_audit_log (admin_id, user_id, entity, entity_id, action, changes)
          SELECT $3::uuid, id, 'user', id::text, 'update',
-           jsonb_build_object('team', jsonb_build_object('from', NULL, 'to', $1::text))
+           jsonb_build_object('team', jsonb_build_object('from', from_team, 'to', $1::text))
          FROM moved`,
         [team.id, team.added, admin.id],
       );
