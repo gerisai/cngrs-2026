@@ -4,15 +4,16 @@ import { asc, eq, inArray, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db";
 import { rooms, users } from "@/db/schema";
-import { requireAdmin, requireViewer } from "@/lib/admin-auth";
+import { requireSuperAdmin, requireViewer } from "@/lib/admin-auth";
 import { fitsRoom, type RoomRestriction } from "@/lib/rooms";
 
 type Result = { success: true } | { success: false; error: string };
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
+// Todos en el panel consultan las habitaciones; solo un superadmin las cambia
 export async function getRoomsBoard() {
-  await requireViewer();
+  const viewer = await requireViewer();
   const [roomList, attendees] = await Promise.all([
     db.select().from(rooms).orderBy(asc(rooms.id)),
     db.query.users.findMany({
@@ -32,7 +33,11 @@ export async function getRoomsBoard() {
       orderBy: [asc(users.firstName), asc(users.lastName)],
     }),
   ]);
-  return { rooms: roomList, attendees };
+  return {
+    canAssign: viewer.role === "superadmin",
+    rooms: roomList,
+    attendees,
+  };
 }
 
 // Asigna, mueve o (con roomId null) libera a un asistente, junto con quienes
@@ -41,7 +46,7 @@ export async function assignRoom(
   userId: string,
   roomId: number | null,
 ): Promise<Result> {
-  const admin = await requireAdmin();
+  const admin = await requireSuperAdmin();
 
   // Sin cupo para todos, o mezclando hombres y mujeres fuera del hotel, el
   // UPDATE no toca filas
@@ -147,7 +152,7 @@ export async function saveRoommateRequest(
   groupId: string | null,
   userIds: string[],
 ): Promise<Result> {
-  const admin = await requireAdmin();
+  const admin = await requireSuperAdmin();
 
   const ids = [...new Set(userIds)];
   if (![...ids, ...(groupId ? [groupId] : [])].every((id) => UUID.test(id))) {
@@ -219,7 +224,7 @@ export async function setRoomRestriction(
   roomId: number,
   restriction: RoomRestriction | null,
 ): Promise<Result> {
-  await requireAdmin();
+  await requireSuperAdmin();
   if (restriction !== null && restriction !== "M" && restriction !== "F") {
     return { success: false, error: "Restricción no válida." };
   }
@@ -260,7 +265,7 @@ export async function setRoomCapacity(
   roomId: number,
   capacity: number,
 ): Promise<Result> {
-  await requireAdmin();
+  await requireSuperAdmin();
   if (!Number.isInteger(capacity) || capacity < 1 || capacity > MAX_CAPACITY) {
     return {
       success: false,
