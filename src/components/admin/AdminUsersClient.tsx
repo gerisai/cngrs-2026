@@ -82,6 +82,7 @@ export function AdminUsersClient({
   const [stateFilter, setStateFilter] = React.useState("");
   const [localityFilter, setLocalityFilter] = React.useState("");
   const [receiptFilter, setReceiptFilter] = React.useState("");
+  const [genderFilter, setGenderFilter] = React.useState("");
   const PAGE_SIZE = 20;
   const [page, setPage] = React.useState(1);
 
@@ -114,6 +115,7 @@ export function AdminUsersClient({
   const filteredUsers = initialUsers.filter(
     (u) =>
       (!statusFilter || u.registrationStatus === statusFilter) &&
+      (!genderFilter || u.gender === genderFilter) &&
       (!stateFilter || textKey(u.state) === stateFilter) &&
       (!localityFilter || localityKey(u) === localityFilter) &&
       matchesReceiptFilter(u.payments ?? [], receiptFilter) &&
@@ -337,7 +339,7 @@ export function AdminUsersClient({
             }}
             className="max-w-md"
           />
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
             <Select
               aria-label="Filtrar por estatus"
               options={[
@@ -349,6 +351,20 @@ export function AdminUsersClient({
               value={statusFilter}
               onChange={(e) => {
                 setStatusFilter(e.target.value);
+                setPage(1);
+              }}
+            />
+            <Select
+              aria-label="Filtrar por género"
+              options={[
+                { value: "", label: "Todos los géneros" },
+                { value: "M", label: "Masculino" },
+                { value: "F", label: "Femenino" },
+                { value: "Otro", label: "Otro" },
+              ]}
+              value={genderFilter}
+              onChange={(e) => {
+                setGenderFilter(e.target.value);
                 setPage(1);
               }}
             />
