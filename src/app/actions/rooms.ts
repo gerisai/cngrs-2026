@@ -90,7 +90,7 @@ export async function assignRoom(
     SELECT ${admin.id}::uuid, id, 'user', id::text, 'update',
       jsonb_build_object('roomId', jsonb_build_object('from', from_room, 'to', ${roomId}::integer))
     FROM moved
-    RETURNING id`;
+    RETURNING user_id`;
 
   try {
     // El candado sobre la habitación pone en fila las asignaciones simultáneas
@@ -105,7 +105,7 @@ export async function assignRoom(
       if (failure) return { success: false, error: failure };
     }
     // Quienes ya hicieron check-in ven la habitación nueva en su pase
-    const moved = result.rows.map((row) => String(row.id));
+    const moved = result.rows.map((row) => String(row.user_id));
     after(() => Promise.all(moved.map(refreshInstalledPass)));
   } catch (error) {
     console.error("Error al asignar habitación:", error);
