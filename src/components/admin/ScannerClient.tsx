@@ -128,6 +128,15 @@ export function ScannerClient() {
         </ResultCard>
       )}
 
+      {view.kind === "result" && view.status === "unpaid" && (
+        <ResultCard tone="error" icon={<CircleX size={48} />} title="Pago incompleto">
+          <p className="text-lg font-bold text-secondary">{view.name}</p>
+          <p className="text-gray-600">
+            Estatus de pago: {view.paymentStatus}. No se registró el acceso.
+          </p>
+        </ResultCard>
+      )}
+
       {view.kind === "result" && view.status === "not_found" && (
         <ResultCard tone="error" icon={<CircleX size={48} />} title="Este código no existe">
           <p className="text-gray-600">No corresponde a ningún asistente registrado.</p>

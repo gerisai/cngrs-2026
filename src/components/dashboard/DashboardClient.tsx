@@ -59,11 +59,22 @@ const itemVariants = {
   },
 };
 
+const WALLETS = [
+  { id: "apple", name: "Apple Wallet", alt: "Agregar a Apple Wallet" },
+  {
+    id: "google",
+    name: "Google Wallet",
+    alt: "Agregar a la Billetera de Google",
+  },
+] as const;
+
 interface DashboardClientProps {
   user: any;
   upcomingEvents: any[];
   config: any;
   pinnedNotifications?: any[];
+  walletEnabled?: boolean;
+  walletInstalled?: { apple: boolean; google: boolean };
 }
 
 export function DashboardClient({
@@ -71,8 +82,20 @@ export function DashboardClient({
   upcomingEvents,
   config,
   pinnedNotifications = [],
+  walletEnabled = false,
+  walletInstalled,
 }: DashboardClientProps) {
   const router = useRouter();
+
+  // Al volver de la wallet se consulta de nuevo si el pase ya quedó instalado
+  React.useEffect(() => {
+    if (!walletEnabled) return;
+    const refresh = () => {
+      if (document.visibilityState === "visible") router.refresh();
+    };
+    document.addEventListener("visibilitychange", refresh);
+    return () => document.removeEventListener("visibilitychange", refresh);
+  }, [walletEnabled, router]);
   const [isQRModalOpen, setIsQRModalOpen] = React.useState(false);
   const [isStatusModalOpen, setIsStatusModalOpen] = React.useState(false);
   const [isProcessing, setIsProcessing] = React.useState(false);
@@ -331,6 +354,31 @@ export function DashboardClient({
                 </>
               )}
             </Button>
+
+            {walletEnabled && currentStatus === "completado" && (
+              <div className="-mx-4 self-stretch flex flex-col items-center gap-4 mt-4">
+                {/* Botones oficiales de Apple y Google: no recolorear ni deformar.
+                    <a> y no <Link>: precargar la ruta crearía pases de más */}
+                {WALLETS.map(({ id, name, alt }) =>
+                  walletInstalled?.[id] ? (
+                    <p
+                      key={id}
+                      className="h-12 flex items-center justify-center gap-2 text-xs font-black uppercase text-gray-400"
+                    >
+                      <CheckCircle2 size={16} /> Ya está en {name}
+                    </p>
+                  ) : (
+                    <a key={id} href={`/api/wallet/${id}`} className="max-w-full">
+                      <img
+                        src={`/wallet/badges/${id}.svg`}
+                        alt={alt}
+                        className="h-12 w-auto max-w-full"
+                      />
+                    </a>
+                  ),
+                )}
+              </div>
+            )}
           </motion.div>
 
           <button

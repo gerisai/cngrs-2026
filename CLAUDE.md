@@ -28,6 +28,7 @@ Required in `.env`:
 - `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME`, `R2_PUBLIC_DOMAIN` — Cloudflare R2 storage
 - `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` — Stripe payments
 - `NEXT_PUBLIC_APP_URL` — Public base URL (used for Stripe redirect URLs)
+- `WALLETWALLET_API_KEY` — optional; enables the Apple/Google Wallet buttons (`/api/wallet/[platform]`)
 - `GOOGLE_VISION_API_KEY` or `GOOGLE_APPLICATION_CREDENTIALS` — Google Cloud Vision (OCR for ID verification)
 
 ## Architecture Overview

@@ -1,9 +1,11 @@
 "use server";
 
 import { and, eq, isNull } from "drizzle-orm";
+import { after } from "next/server";
 import { db } from "@/db";
 import { users } from "@/db/schema";
 import { requireAdmin } from "@/lib/admin-auth";
+import { refreshInstalledPass } from "@/lib/wallet";
 
 export type ScanResult =
   | {
@@ -13,6 +15,7 @@ export type ScanResult =
       photoUrl: string | null;
     }
   | { status: "duplicate"; name: string; checkedInAt: string }
+  | { status: "unpaid"; name: string; paymentStatus: "pendiente" | "parcial" }
   | { status: "not_found" };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -28,11 +31,18 @@ export async function scanAttendee(code: string): Promise<ScanResult> {
     .update(users)
     .set({ checkedInAt: new Date() })
     .where(
-      and(eq(users.id, id), eq(users.role, "user"), isNull(users.checkedInAt)),
+      and(
+        eq(users.id, id),
+        eq(users.role, "user"),
+        eq(users.registrationStatus, "completado"),
+        isNull(users.checkedInAt),
+      ),
     )
     .returning();
 
   if (marked) {
+    // Revela habitación y equipo en el pase sin frenar la fila
+    after(() => refreshInstalledPass(marked.id));
     return {
       status: "ok",
       name: `${marked.firstName} ${marked.lastName}`.trim(),
@@ -44,11 +54,25 @@ export async function scanAttendee(code: string): Promise<ScanResult> {
   const existing = await db.query.users.findFirst({
     where: and(eq(users.id, id), eq(users.role, "user")),
   });
-  if (!existing?.checkedInAt) return { status: "not_found" };
+  if (!existing) return { status: "not_found" };
 
-  return {
-    status: "duplicate",
-    name: `${existing.firstName} ${existing.lastName}`.trim(),
-    checkedInAt: existing.checkedInAt.toISOString(),
-  };
+  const name = `${existing.firstName} ${existing.lastName}`.trim();
+  if (existing.checkedInAt) {
+    // Reescanear sirve para reintentar o reflejar un cambio de habitación
+    after(() => refreshInstalledPass(existing.id));
+    return {
+      status: "duplicate",
+      name,
+      checkedInAt: existing.checkedInAt.toISOString(),
+    };
+  }
+  if (existing.registrationStatus !== "completado") {
+    return {
+      status: "unpaid",
+      name,
+      paymentStatus: existing.registrationStatus,
+    };
+  }
+  // Pagó entre el UPDATE y esta lectura: que se vuelva a escanear
+  throw new Error("Estatus cambió durante el escaneo");
 }

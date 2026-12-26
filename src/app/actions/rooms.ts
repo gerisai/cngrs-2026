@@ -2,10 +2,12 @@
 
 import { asc, eq, inArray, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { db } from "@/db";
 import { rooms, users } from "@/db/schema";
 import { requireSuperAdmin, requireViewer } from "@/lib/admin-auth";
 import { fitsRoom, type RoomRestriction } from "@/lib/rooms";
+import { refreshInstalledPass } from "@/lib/wallet";
 
 type Result = { success: true } | { success: false; error: string };
 
@@ -102,6 +104,9 @@ export async function assignRoom(
       const failure = await explainFailure(userId, roomId);
       if (failure) return { success: false, error: failure };
     }
+    // Quienes ya hicieron check-in ven la habitación nueva en su pase
+    const moved = result.rows.map((row) => String(row.id));
+    after(() => Promise.all(moved.map(refreshInstalledPass)));
   } catch (error) {
     console.error("Error al asignar habitación:", error);
     return { success: false, error: "No se pudo guardar la asignación." };

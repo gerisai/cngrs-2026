@@ -2,10 +2,12 @@
 
 import { and, asc, eq, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { db } from "@/db";
 import { users } from "@/db/schema";
 import { requireAdmin, requireViewer } from "@/lib/admin-auth";
 import { MONITORS_PER_TEAM, TEAM_IDS, type TeamId } from "@/lib/teams";
+import { refreshInstalledPass } from "@/lib/wallet";
 
 type Result = { success: true } | { success: false; error: string };
 
@@ -62,6 +64,8 @@ export async function assignTeam(
     console.error("Error al asignar equipo:", error);
     return { success: false, error: "No se pudo guardar la asignación." };
   }
+
+  after(() => refreshInstalledPass(userId));
 
   revalidatePath("/admin/teams");
   revalidatePath("/admin/users");

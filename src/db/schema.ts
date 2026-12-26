@@ -91,6 +91,7 @@ export const users = pgTable("users", {
     .notNull(),
   passwordResetRequired: boolean("password_reset_required").default(false),
   checkedInAt: timestamp("checked_in_at"), // primer escaneo del QR en la entrada
+  walletSerial: text("wallet_serial"), // pase de Apple/Google Wallet
   roomId: integer("room_id").references(() => rooms.id, {
     onDelete: "set null",
   }), // null = sin habitación asignada

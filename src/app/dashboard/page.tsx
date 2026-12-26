@@ -5,6 +5,7 @@ import { getUpcomingEvents } from "@/app/actions/events";
 import { getPinnedNotifications } from "@/app/actions/notifications";
 import { DashboardClient } from "@/components/dashboard/DashboardClient";
 import { isAdminRole } from "@/lib/roles";
+import { installedWallets } from "@/lib/wallet";
 
 export const dynamic = "force-dynamic";
 
@@ -24,12 +25,16 @@ export default async function DashboardPage() {
     redirect("/admin/dashboard");
   }
 
+  const walletInstalled = await installedWallets(user.walletSerial);
+
   return (
     <DashboardClient
       user={user}
       upcomingEvents={upcomingEvents}
       config={config}
       pinnedNotifications={pinnedNotifs}
+      walletEnabled={Boolean(process.env.WALLETWALLET_API_KEY)}
+      walletInstalled={walletInstalled}
     />
   );
 }
