@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  DoorOpen,
   Download,
   ExternalLink,
   Eye,
@@ -17,6 +18,7 @@ import {
 import { useRouter, useSearchParams } from "next/navigation";
 import * as React from "react";
 import { deleteUser, updateUserDocument } from "@/app/actions/admin";
+import { undoCheckIn } from "@/app/actions/scanner";
 import { WriteOnly } from "@/components/admin/CanWrite";
 import { PasswordResetModal } from "@/components/admin/PasswordResetModal";
 import { PeopleTabs } from "@/components/admin/PeopleTabs";
@@ -280,6 +282,16 @@ export function AdminUsersClient({
     alert("Usuario eliminado");
   };
 
+  const handleUndoCheckIn = async (id: string) => {
+    if (!confirm("¿Deshacer el check-in de este asistente?")) return;
+    const result = await undoCheckIn(id);
+    if (!result.success) {
+      alert(result.error);
+      return;
+    }
+    router.refresh();
+  };
+
   const handleUploadResponsiva = async (
     e: React.ChangeEvent<HTMLInputElement>,
   ) => {
@@ -453,6 +465,9 @@ export function AdminUsersClient({
                       <span className="text-sm font-bold text-secondary uppercase">
                         {user.firstName} {user.lastName}
                       </span>
+                      {user.checkedInAt && (
+                        <CheckInBadge checkedInAt={user.checkedInAt} />
+                      )}
                       {user.team && (
                         <div className="hidden min-[1440px]:flex items-center gap-3">
                           <TeamBadge team={user.team} className="h-8 w-8" />
@@ -637,6 +652,28 @@ export function AdminUsersClient({
                   )}
                 </div>
               </div>
+
+              {selectedUser.checkedInAt ? (
+                <div className="flex flex-col items-center gap-2">
+                  <CheckInBadge
+                    checkedInAt={selectedUser.checkedInAt}
+                    showTime
+                  />
+                  <WriteOnly>
+                    <button
+                      type="button"
+                      onClick={() => handleUndoCheckIn(selectedUser.id)}
+                      className="text-[10px] font-black uppercase tracking-widest text-red-500 hover:underline cursor-pointer"
+                    >
+                      Deshacer check-in
+                    </button>
+                  </WriteOnly>
+                </div>
+              ) : (
+                <p className="text-[10px] font-black uppercase tracking-widest text-gray-400">
+                  Sin check-in
+                </p>
+              )}
 
               {selectedUser.team && (
                 <div className="flex flex-col items-center gap-2">
@@ -845,5 +882,34 @@ export function AdminUsersClient({
         onClose={() => setShowPasswordResetModal(false)}
       />
     </div>
+  );
+}
+
+// Marca a quien ya pasó por el escáner de la entrada. Sin `showTime` es sólo la
+// palomita de la lista.
+function CheckInBadge({
+  checkedInAt,
+  showTime = false,
+}: {
+  checkedInAt: Date | string;
+  showTime?: boolean;
+}) {
+  const time = new Date(checkedInAt).toLocaleString("es-MX", {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: "America/Mexico_City",
+  });
+  const label = `Check-in: ${time}`;
+  if (!showTime) {
+    return (
+      <span role="img" aria-label={label} title={label} className="shrink-0">
+        <CheckCircle2 size={16} className="text-green-600" />
+      </span>
+    );
+  }
+  return (
+    <span className="inline-flex items-center gap-1 shrink-0 rounded-full bg-green-50 border border-green-200 px-2 py-1 text-[9px] font-black uppercase tracking-widest text-green-700">
+      <DoorOpen size={12} aria-hidden="true" /> Check-in • {time}
+    </span>
   );
 }
