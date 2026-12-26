@@ -154,12 +154,19 @@ export async function installedWallets(serial: string | null | undefined) {
   }
 }
 
-// Para el escáner: nunca debe impedir el acceso
-export async function refreshInstalledPass(userId: string) {
+// Actualiza un pase ya emitido, sólo si el asistente hizo check-in.
+// `checkInUndone` es la excepción: hay que volver a ocultar habitación y equipo.
+// Nunca lanza, para no impedir el acceso.
+export async function refreshInstalledPass(
+  userId: string,
+  { checkInUndone = false } = {},
+) {
   if (!process.env.WALLETWALLET_API_KEY) return;
   try {
     const user = await loadAttendee(userId);
-    if (user?.walletSerial) await syncPass(userId);
+    if (user?.walletSerial && (user.checkedInAt || checkInUndone)) {
+      await syncPass(userId);
+    }
   } catch (error) {
     console.error("Error al actualizar el pase de wallet:", error);
   }

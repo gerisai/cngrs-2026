@@ -111,7 +111,7 @@ export async function undoCheckIn(userId: string) {
   }
 
   // El pase vuelve a ocultar habitación y equipo
-  after(() => refreshInstalledPass(userId));
+  after(() => refreshInstalledPass(userId, { checkInUndone: true }));
   revalidatePath("/admin/users");
   return { success: true as const };
 }

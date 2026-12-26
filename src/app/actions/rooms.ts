@@ -106,7 +106,7 @@ export async function assignRoom(
     }
     // Quienes ya hicieron check-in ven la habitación nueva en su pase
     const moved = result.rows.map((row) => String(row.user_id));
-    after(() => Promise.all(moved.map(refreshInstalledPass)));
+    after(() => Promise.all(moved.map((id) => refreshInstalledPass(id))));
   } catch (error) {
     console.error("Error al asignar habitación:", error);
     return { success: false, error: "No se pudo guardar la asignación." };
