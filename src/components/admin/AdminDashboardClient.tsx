@@ -4,6 +4,7 @@ import type { AdminStats } from "@/app/actions/admin-stats";
 import { WriteOnly } from "@/components/admin/CanWrite";
 import { CapacityCard } from "@/components/admin/dashboard/CapacityCard";
 import { CartaPanel } from "@/components/admin/dashboard/CartaPanel";
+import { CheckInCard } from "@/components/admin/dashboard/CheckInCard";
 import { CostsPanel } from "@/components/admin/dashboard/CostsPanel";
 import { FinanceCard } from "@/components/admin/dashboard/FinanceCard";
 import { PendingPaymentsCard } from "@/components/admin/dashboard/PendingPaymentsCard";
@@ -43,6 +44,8 @@ export function AdminDashboardClient({
       </header>
 
       <StatCards stats={stats} />
+
+      <CheckInCard checkIn={stats.checkIn} />
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
         <div className="lg:col-span-8 space-y-8">

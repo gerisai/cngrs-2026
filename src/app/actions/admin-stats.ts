@@ -1,6 +1,16 @@
 "use server";
 
-import { and, count, countDistinct, desc, eq, ne, sql, sum } from "drizzle-orm";
+import {
+  and,
+  count,
+  countDistinct,
+  desc,
+  eq,
+  isNotNull,
+  ne,
+  sql,
+  sum,
+} from "drizzle-orm";
 import {
   getAdultCompanionCount,
   getRegularRegistrationCount,
@@ -20,6 +30,7 @@ export type AdminStats = {
   pendingPayments: number; // pagos en revisión
   totalIncome: number;
   usersByStatus: { pendiente: number; parcial: number; completado: number };
+  checkIn: { arrived: number; expected: number };
   capacity: {
     regular: { used: number; limit: number };
     adults: { used: number; limit: number };
@@ -40,6 +51,7 @@ const EMPTY_STATS: AdminStats = {
   pendingPayments: 0,
   totalIncome: 0,
   usersByStatus: { pendiente: 0, parcial: 0, completado: 0 },
+  checkIn: { arrived: 0, expected: 0 },
   capacity: {
     regular: { used: 0, limit: REGULAR_LIMIT },
     adults: { used: 0, limit: ADULT_COMPANION_LIMIT },
@@ -92,6 +104,7 @@ export async function getAdminStats(): Promise<AdminStats> {
       topLocalities,
       adultCount,
       regularCount,
+      [arrived],
     ] = await Promise.all([
       db.select({ value: count() }).from(users).where(attendee),
       db
@@ -141,6 +154,10 @@ export async function getAdminStats(): Promise<AdminStats> {
         .limit(5),
       getAdultCompanionCount(),
       getRegularRegistrationCount(),
+      db
+        .select({ value: count() })
+        .from(users)
+        .where(and(attendee, isNotNull(users.checkedInAt))),
     ]);
 
     const usersByStatus = { pendiente: 0, parcial: 0, completado: 0 };
@@ -169,6 +186,7 @@ export async function getAdminStats(): Promise<AdminStats> {
       pendingPayments,
       totalIncome: validated,
       usersByStatus,
+      checkIn: { arrived: arrived.value, expected: usersByStatus.completado },
       capacity: {
         regular: { used: regularCount, limit: REGULAR_LIMIT },
         adults: { used: adultCount, limit: ADULT_COMPANION_LIMIT },
