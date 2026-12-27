@@ -16,6 +16,8 @@ import {
 } from "@/app/actions/scanner";
 import { ManualCheckIn } from "@/components/admin/ManualCheckIn";
 import { Button } from "@/components/ui/Button";
+import { TeamBadge } from "@/components/ui/TeamBadge";
+import { TEAM_NAMES } from "@/lib/teams";
 
 type View =
   | { kind: "scanning" }
@@ -158,6 +160,7 @@ export function ScannerClient() {
           )}
           <p className="text-2xl font-black text-secondary mt-4">{view.name}</p>
           <p className="text-lg font-bold text-gray-500">{view.locality}</p>
+          <Assignment {...view} />
         </ResultCard>
       )}
 
@@ -175,6 +178,7 @@ export function ScannerClient() {
               timeStyle: "short",
             })}
           </p>
+          <Assignment {...view} />
         </ResultCard>
       )}
 
@@ -223,6 +227,42 @@ export function ScannerClient() {
         </Button>
       )}
     </div>
+  );
+}
+
+function Assignment({
+  room,
+  team,
+  isTeamMonitor,
+}: Pick<
+  Extract<ScanResult, { status: "ok" }>,
+  "room" | "team" | "isTeamMonitor"
+>) {
+  const label =
+    "text-[10px] font-black uppercase tracking-widest text-gray-400";
+  return (
+    <dl className="mt-4 grid grid-cols-2 gap-3 rounded-2xl bg-white p-4">
+      <div>
+        <dt className={label}>Habitación</dt>
+        <dd className="mt-1 text-xl font-black text-secondary">
+          {room ?? "Sin asignar"}
+        </dd>
+      </div>
+      <div>
+        <dt className={label}>Equipo</dt>
+        <dd className="mt-1 flex flex-col items-center gap-1 text-xl font-black text-secondary">
+          {team ? (
+            <>
+              <TeamBadge team={team} className="h-16 w-16" />
+              {TEAM_NAMES[team]}
+              {isTeamMonitor && <span className={label}>Monitor</span>}
+            </>
+          ) : (
+            "Sin asignar"
+          )}
+        </dd>
+      </div>
+    </dl>
   );
 }
 

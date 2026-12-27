@@ -4,19 +4,27 @@ import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { db } from "@/db";
-import { users } from "@/db/schema";
+import { rooms, users } from "@/db/schema";
 import { requireAdmin } from "@/lib/admin-auth";
+import type { TeamId } from "@/lib/teams";
 import { textKey } from "@/lib/utils";
 import { refreshInstalledPass } from "@/lib/wallet";
 
+// Lo que el staff le indica al asistente al entrar
+type Assignment = {
+  room: string | null;
+  team: TeamId | null;
+  isTeamMonitor: boolean;
+};
+
 export type ScanResult =
-  | {
+  | ({
       status: "ok";
       name: string;
       locality: string;
       photoUrl: string | null;
-    }
-  | { status: "duplicate"; name: string; checkedInAt: string }
+    } & Assignment)
+  | ({ status: "duplicate"; name: string; checkedInAt: string } & Assignment)
   | { status: "unpaid"; name: string; paymentStatus: "pendiente" | "parcial" }
   | { status: "not_found" };
 
@@ -80,16 +88,23 @@ async function checkIn(id: string, byHand?: string): Promise<ScanResult> {
   if (marked) {
     // Revela habitación y equipo en el pase sin frenar la fila
     after(() => refreshInstalledPass(marked.id));
+    const room = marked.roomId
+      ? await db.query.rooms.findFirst({ where: eq(rooms.id, marked.roomId) })
+      : undefined;
     return {
       status: "ok",
       name: `${marked.firstName} ${marked.lastName}`.trim(),
       locality: marked.locality,
       photoUrl: marked.profilePhotoUrl,
+      room: room?.name ?? null,
+      team: marked.team,
+      isTeamMonitor: marked.isTeamMonitor,
     };
   }
 
   const existing = await db.query.users.findFirst({
     where: and(eq(users.id, id), eq(users.role, "user")),
+    with: { room: true },
   });
   if (!existing) return { status: "not_found" };
 
@@ -101,6 +116,9 @@ async function checkIn(id: string, byHand?: string): Promise<ScanResult> {
       status: "duplicate",
       name,
       checkedInAt: existing.checkedInAt.toISOString(),
+      room: existing.room?.name ?? null,
+      team: existing.team,
+      isTeamMonitor: existing.isTeamMonitor,
     };
   }
   if (existing.registrationStatus !== "completado") {
