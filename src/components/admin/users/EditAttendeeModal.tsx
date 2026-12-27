@@ -275,13 +275,17 @@ export function EditAttendeeModal({
             onChange={set("dosageFrequency")}
           />
         </div>
-
-        {error && (
-          <p className="text-xs font-bold text-red-500 bg-red-50 border border-red-100 rounded-xl p-3">
-            {error}
-          </p>
-        )}
       </ModalContent>
+
+      {/* Fuera del área con scroll: si no, un rechazo al guardar no se ve */}
+      {error && (
+        <p
+          role="alert"
+          className="mx-6 mb-3 text-xs font-bold text-red-500 bg-red-50 border border-red-100 rounded-xl p-3"
+        >
+          {error}
+        </p>
+      )}
 
       <ModalFooter className="flex gap-3">
         <Button
