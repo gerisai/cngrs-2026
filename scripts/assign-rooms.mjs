@@ -1,7 +1,7 @@
 // Reparte en habitaciones a los asistentes con pago completado que aún no
 // tienen:
-//   - Mujeres: cabañas y módulos ejecutivos
-//   - Hombres: módulos de campismo
+//   - Mujeres: cabañas y módulos ejecutivos, menos Huizache
+//   - Hombres: módulos de campismo y Huizache
 //   - Las habitaciones de hotel y el staff quedan fuera
 // A quien ya tiene habitación no se le mueve, pero sí ocupa su lugar. Las
 // peticiones de quedarse juntos se respetan: van todos o ninguno.
@@ -30,6 +30,14 @@ const ROOM_TYPES = {
   F: ["cabana", "modulo_ejecutivo"],
   M: ["modulo_campismo"],
 };
+
+// Habitaciones que no siguen la regla de su tipo
+const ROOM_GENDERS = { Huizache: "M" };
+
+const takes = (room, gender) =>
+  ROOM_GENDERS[room.name]
+    ? ROOM_GENDERS[room.name] === gender
+    : ROOM_TYPES[gender].includes(room.type);
 
 // Habitaciones vecinas, en orden. Las de listas distintas no son vecinas.
 // AJUSTAR si la sede está acomodada de otra forma.
@@ -185,7 +193,7 @@ try {
   }
   const count = (room) => room.before + room.added.length;
   const fits = (room, unit, gender) =>
-    ROOM_TYPES[gender].includes(room.type) &&
+    takes(room, gender) &&
     (!room.restriction || room.restriction === gender) &&
     !room.genders.has(gender === "M" ? "F" : "M") &&
     count(room) + unit.length <= room.capacity;
