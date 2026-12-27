@@ -44,6 +44,14 @@ export function AdminRoomsClient({ canAssign, rooms, attendees }: Board) {
   const countIn = (roomId: number) => occupants.get(roomId)?.length ?? 0;
 
   const assigned = attendees.filter((a) => a.roomId !== null).length;
+  // Solo asistentes con pago completado: el staff y quien no ha liquidado no
+  // cuentan como pendientes de habitación
+  const unassigned = attendees.filter(
+    (a) =>
+      a.roomId === null &&
+      a.role === "user" &&
+      a.registrationStatus === "completado",
+  ).length;
   const totalCapacity = rooms.reduce((sum, r) => sum + r.capacity, 0);
 
   const visibleRooms = rooms.filter((r) => {
@@ -162,10 +170,8 @@ export function AdminRoomsClient({ canAssign, rooms, attendees }: Board) {
             </div>
             <p aria-live="polite" className="text-sm font-bold text-gray-500">
               <span className="text-secondary">{assigned}</span> asignados •{" "}
-              <span className="text-secondary">
-                {attendees.length - assigned}
-              </span>{" "}
-              sin habitación •{" "}
+              <span className="text-secondary">{unassigned}</span> sin
+              habitación •{" "}
               <span className="text-secondary">{totalCapacity - assigned}</span>{" "}
               de {totalCapacity} lugares libres
             </p>
