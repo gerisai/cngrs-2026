@@ -1,14 +1,26 @@
 "use client";
 
-import { CircleAlert, CircleCheck, CircleX, ScanLine } from "lucide-react";
+import {
+  CircleAlert,
+  CircleCheck,
+  CircleX,
+  ScanLine,
+  Search,
+} from "lucide-react";
 import type QrScanner from "qr-scanner";
 import * as React from "react";
-import { type ScanResult, scanAttendee } from "@/app/actions/scanner";
+import {
+  checkInAttendee,
+  type ScanResult,
+  scanAttendee,
+} from "@/app/actions/scanner";
+import { ManualCheckIn } from "@/components/admin/ManualCheckIn";
 import { Button } from "@/components/ui/Button";
 
 type View =
   | { kind: "scanning" }
   | { kind: "checking" }
+  | { kind: "manual" }
   | { kind: "error"; message: string }
   | ({ kind: "result" } & ScanResult);
 
@@ -18,20 +30,37 @@ export function ScannerClient() {
   const busyRef = React.useRef(false);
   const [view, setView] = React.useState<View>({ kind: "scanning" });
 
-  const onCode = React.useCallback(async (code: string) => {
-    if (busyRef.current) return;
+  const register = React.useCallback(
+    async (check: () => Promise<ScanResult>) => {
+      setView({ kind: "checking" });
+      try {
+        setView({ kind: "result", ...(await check()) });
+      } catch {
+        setView({
+          kind: "error",
+          message: "No se pudo validar el acceso. Revisa la conexión.",
+        });
+      }
+    },
+    [],
+  );
+
+  const onCode = React.useCallback(
+    async (code: string) => {
+      if (busyRef.current) return;
+      busyRef.current = true;
+      scannerRef.current?.pause();
+      await register(() => scanAttendee(code));
+    },
+    [register],
+  );
+
+  // Mientras se busca a mano la cámara no debe leer códigos
+  const openManual = () => {
     busyRef.current = true;
     scannerRef.current?.pause();
-    setView({ kind: "checking" });
-    try {
-      setView({ kind: "result", ...(await scanAttendee(code)) });
-    } catch {
-      setView({
-        kind: "error",
-        message: "No se pudo validar el código. Revisa la conexión.",
-      });
-    }
-  }, []);
+    setView({ kind: "manual" });
+  };
 
   React.useEffect(() => {
     let cancelled = false;
@@ -63,7 +92,15 @@ export function ScannerClient() {
   const next = async () => {
     setView({ kind: "scanning" });
     busyRef.current = false;
-    await scannerRef.current?.start();
+    try {
+      await scannerRef.current?.start();
+    } catch {
+      setView({
+        kind: "error",
+        message:
+          "No hay acceso a la cámara. Permite la cámara en el navegador y recarga.",
+      });
+    }
   };
 
   const showCamera = view.kind === "scanning" || view.kind === "checking";
@@ -71,7 +108,8 @@ export function ScannerClient() {
   return (
     <div className="max-w-md mx-auto p-4 md:p-8">
       <h1 className="text-2xl font-black uppercase tracking-tighter text-secondary mb-4 flex items-center gap-2">
-        <ScanLine className="text-primary" /> Escáner <span className="text-primary">QR</span>
+        <ScanLine className="text-primary" /> Escáner{" "}
+        <span className="text-primary">QR</span>
       </h1>
 
       <div className={showCamera ? "relative" : "hidden"}>
@@ -91,6 +129,10 @@ export function ScannerClient() {
         </p>
       </div>
 
+      {view.kind === "manual" && (
+        <ManualCheckIn onSelect={(id) => register(() => checkInAttendee(id))} />
+      )}
+
       {view.kind === "error" && (
         <ResultCard tone="error" icon={<CircleX size={48} />} title="Error">
           <p className="text-gray-600">{view.message}</p>
@@ -98,7 +140,11 @@ export function ScannerClient() {
       )}
 
       {view.kind === "result" && view.status === "ok" && (
-        <ResultCard tone="ok" icon={<CircleCheck size={48} />} title="Acceso registrado">
+        <ResultCard
+          tone="ok"
+          icon={<CircleCheck size={48} />}
+          title="Acceso registrado"
+        >
           {view.photoUrl ? (
             <img
               src={view.photoUrl}
@@ -116,10 +162,14 @@ export function ScannerClient() {
       )}
 
       {view.kind === "result" && view.status === "duplicate" && (
-        <ResultCard tone="warn" icon={<CircleAlert size={48} />} title="Este código ya fue escaneado">
+        <ResultCard
+          tone="warn"
+          icon={<CircleAlert size={48} />}
+          title="Ya había hecho check-in"
+        >
           <p className="text-lg font-bold text-secondary">{view.name}</p>
           <p className="text-gray-500">
-            Escaneado el{" "}
+            Registrado el{" "}
             {new Date(view.checkedInAt).toLocaleString("es-MX", {
               dateStyle: "medium",
               timeStyle: "short",
@@ -129,7 +179,11 @@ export function ScannerClient() {
       )}
 
       {view.kind === "result" && view.status === "unpaid" && (
-        <ResultCard tone="error" icon={<CircleX size={48} />} title="Pago incompleto">
+        <ResultCard
+          tone="error"
+          icon={<CircleX size={48} />}
+          title="Pago incompleto"
+        >
           <p className="text-lg font-bold text-secondary">{view.name}</p>
           <p className="text-gray-600">
             Estatus de pago: {view.paymentStatus}. No se registró el acceso.
@@ -138,9 +192,25 @@ export function ScannerClient() {
       )}
 
       {view.kind === "result" && view.status === "not_found" && (
-        <ResultCard tone="error" icon={<CircleX size={48} />} title="Este código no existe">
-          <p className="text-gray-600">No corresponde a ningún asistente registrado.</p>
+        <ResultCard
+          tone="error"
+          icon={<CircleX size={48} />}
+          title="Este código no existe"
+        >
+          <p className="text-gray-600">
+            No corresponde a ningún asistente registrado.
+          </p>
         </ResultCard>
+      )}
+
+      {(view.kind === "scanning" || view.kind === "error") && (
+        <Button
+          variant="outline"
+          className="w-full mt-4 font-black uppercase tracking-widest"
+          onClick={openManual}
+        >
+          <Search size={16} className="mr-2" /> Registrar sin QR
+        </Button>
       )}
 
       {!showCamera && (
@@ -149,7 +219,7 @@ export function ScannerClient() {
           className="w-full mt-6 font-black uppercase tracking-widest"
           onClick={next}
         >
-          Escanear siguiente
+          {view.kind === "manual" ? "Volver al escáner" : "Escanear siguiente"}
         </Button>
       )}
     </div>
@@ -176,7 +246,9 @@ function ResultCard({
   return (
     <div className={`rounded-[2rem] border-4 p-6 text-center ${tones[tone]}`}>
       <div className="flex justify-center mb-2">{icon}</div>
-      <h2 className="text-xl font-black uppercase tracking-tight mb-4">{title}</h2>
+      <h2 className="text-xl font-black uppercase tracking-tight mb-4">
+        {title}
+      </h2>
       {children}
     </div>
   );

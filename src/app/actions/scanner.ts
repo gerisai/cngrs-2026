@@ -1,11 +1,12 @@
 "use server";
 
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { db } from "@/db";
 import { users } from "@/db/schema";
 import { requireAdmin } from "@/lib/admin-auth";
+import { textKey } from "@/lib/utils";
 import { refreshInstalledPass } from "@/lib/wallet";
 
 export type ScanResult =
@@ -21,25 +22,60 @@ export type ScanResult =
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-// El QR del asistente contiene su users.id. El UPDATE condicional hace que
-// sólo el primer escaneo marque la entrada, aunque dos escáneres lean a la vez.
-export async function scanAttendee(code: string): Promise<ScanResult> {
-  await requireAdmin();
-  const id = code.trim();
-  if (!UUID.test(id)) return { status: "not_found" };
+// El UPDATE condicional hace que sólo el primer registro marque la entrada,
+// aunque dos personas lo intenten a la vez.
+const canCheckIn = (id: string) =>
+  and(
+    eq(users.id, id),
+    eq(users.role, "user"),
+    eq(users.registrationStatus, "completado"),
+    isNull(users.checkedInAt),
+  );
 
+async function markByScan(id: string) {
   const [marked] = await db
     .update(users)
     .set({ checkedInAt: new Date() })
-    .where(
-      and(
-        eq(users.id, id),
-        eq(users.role, "user"),
-        eq(users.registrationStatus, "completado"),
-        isNull(users.checkedInAt),
-      ),
-    )
+    .where(canCheckIn(id))
     .returning();
+  return marked;
+}
+
+// Sin QR queda en la bitácora quién dio el acceso. El cambio y su bitácora son
+// una sola sentencia.
+async function markByHand(id: string, adminId: string) {
+  const now = new Date().toISOString();
+  const { rows } = await db.execute(sql`
+    WITH marked AS (
+      UPDATE users SET checked_in_at = ${now}
+      WHERE ${canCheckIn(id)}
+      RETURNING users.id
+    )
+    INSERT INTO admin_audit_log (admin_id, user_id, entity, entity_id, action, changes)
+    SELECT ${adminId}::uuid, id, 'user', id::text, 'update',
+      jsonb_build_object('checkedInAt', jsonb_build_object('from', NULL, 'to', ${now}::text))
+    FROM marked
+    RETURNING user_id`);
+  if (rows.length === 0) return undefined;
+  return db.query.users.findFirst({ where: eq(users.id, id) });
+}
+
+// El QR del asistente contiene su users.id
+export async function scanAttendee(code: string): Promise<ScanResult> {
+  await requireAdmin();
+  return checkIn(code.trim());
+}
+
+// Para quien llega sin su QR: se le busca y se le registra desde la lista
+export async function checkInAttendee(userId: string): Promise<ScanResult> {
+  const admin = await requireAdmin();
+  return checkIn(userId, admin.id);
+}
+
+async function checkIn(id: string, byHand?: string): Promise<ScanResult> {
+  if (!UUID.test(id)) return { status: "not_found" };
+
+  const marked = byHand ? await markByHand(id, byHand) : await markByScan(id);
 
   if (marked) {
     // Revela habitación y equipo en el pase sin frenar la fila
@@ -74,8 +110,37 @@ export async function scanAttendee(code: string): Promise<ScanResult> {
       paymentStatus: existing.registrationStatus,
     };
   }
-  // Pagó entre el UPDATE y esta lectura: que se vuelva a escanear
-  throw new Error("Estatus cambió durante el escaneo");
+  // Pagó entre el UPDATE y esta lectura: que se vuelva a intentar
+  throw new Error("Estatus cambió durante el check-in");
+}
+
+// Busca por nombre (sin importar acentos) o teléfono
+export async function searchAttendees(query: string) {
+  await requireAdmin();
+  const term = textKey(query);
+  if (term.length < 3) return [];
+
+  const attendees = await db.query.users.findMany({
+    where: eq(users.role, "user"),
+    columns: {
+      id: true,
+      firstName: true,
+      lastName: true,
+      phone: true,
+      locality: true,
+      profilePhotoUrl: true,
+      registrationStatus: true,
+      checkedInAt: true,
+    },
+    orderBy: [asc(users.firstName), asc(users.lastName)],
+  });
+  return attendees
+    .filter(
+      (a) =>
+        textKey(`${a.firstName} ${a.lastName}`).includes(term) ||
+        a.phone.includes(term),
+    )
+    .slice(0, 10);
 }
 
 // Deshace un check-in marcado por error: el QR vuelve a dar acceso. El cambio y
