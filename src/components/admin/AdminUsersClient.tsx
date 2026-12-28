@@ -37,6 +37,7 @@ import { InfoItem } from "@/components/ui/InfoItem";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { TeamBadge } from "@/components/ui/TeamBadge";
+import { downloadSheet } from "@/lib/excel";
 import { ROOM_TYPE_LABELS, type RoomType } from "@/lib/rooms";
 import { TEAM_NAMES, type TeamId } from "@/lib/teams";
 import { cn, textKey } from "@/lib/utils";
@@ -147,14 +148,8 @@ export function AdminUsersClient({
   }
 
   const handleExport = async () => {
-    const ExcelJS = (await import("exceljs")).default;
-    const wb = new ExcelJS.Workbook();
-    const ws = wb.addWorksheet("Asistentes", {
-      views: [{ state: "frozen", ySplit: 1 }],
-    });
-
     // Datos primero; imágenes/documentos al final
-    ws.columns = [
+    const columns = [
       { header: "Nombre", key: "firstName", width: 18 },
       { header: "Apellido", key: "lastName", width: 18 },
       { header: "Teléfono", key: "phone", width: 16 },
@@ -182,7 +177,7 @@ export function AdminUsersClient({
     const genderLabel = (g: string) =>
       g === "M" ? "Masculino" : g === "F" ? "Femenino" : "Otro";
 
-    for (const u of initialUsers) {
+    const rows = initialUsers.map((u) => {
       const payments: {
         status: string;
         amount: number;
@@ -191,7 +186,7 @@ export function AdminUsersClient({
       const totalPaid = payments
         .filter((p) => p.status === "completado")
         .reduce((sum, p) => sum + p.amount, 0);
-      ws.addRow({
+      return {
         firstName: u.firstName,
         lastName: u.lastName,
         phone: u.phone,
@@ -218,62 +213,16 @@ export function AdminUsersClient({
           .filter((p) => p.proofUrl && p.status !== "rechazado")
           .map((p) => p.proofUrl)
           .join("\n"),
-      });
-    }
-
-    // Header con estilo (navy de marca + texto blanco)
-    const header = ws.getRow(1);
-    header.height = 24;
-    header.eachCell((cell) => {
-      cell.font = {
-        name: "Arial",
-        bold: true,
-        color: { argb: "FFFFFFFF" },
-        size: 11,
       };
-      cell.fill = {
-        type: "pattern",
-        pattern: "solid",
-        fgColor: { argb: "FF151B2E" },
-      };
-      cell.alignment = { vertical: "middle", horizontal: "left" };
-    });
-    ws.autoFilter = { from: "A1", to: { row: 1, column: ws.columns.length } };
-
-    // URLs: ajustar texto para que no se salgan de la celda
-    ws.getColumn("profileUrl").alignment = { wrapText: true, vertical: "top" };
-    ws.getColumn("documentUrl").alignment = { wrapText: true, vertical: "top" };
-    ws.getColumn("proofUrls").alignment = { wrapText: true, vertical: "top" };
-
-    // Zebra + bordes suaves + Arial en datos
-    ws.eachRow((row, n) => {
-      row.eachCell((cell) => {
-        cell.border = {
-          bottom: { style: "thin", color: { argb: "FFE5E7EB" } },
-        };
-        if (n > 1) cell.font = { name: "Arial", size: 10 };
-      });
-      if (n > 1 && n % 2 === 0) {
-        row.eachCell((cell) => {
-          cell.fill = {
-            type: "pattern",
-            pattern: "solid",
-            fgColor: { argb: "FFF3F4F6" },
-          };
-        });
-      }
     });
 
-    const buffer = await wb.xlsx.writeBuffer();
-    const blob = new Blob([buffer], {
-      type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    await downloadSheet({
+      sheetName: "Asistentes",
+      fileName: "asistentes-cngrs26.xlsx",
+      columns,
+      rows,
+      wrapKeys: ["profileUrl", "documentUrl", "proofUrls"],
     });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "asistentes-cngrs26.xlsx";
-    a.click();
-    URL.revokeObjectURL(url);
   };
 
   const handleDelete = async (id: string) => {

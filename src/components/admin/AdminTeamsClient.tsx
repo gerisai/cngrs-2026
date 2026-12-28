@@ -1,5 +1,6 @@
 "use client";
 
+import { Download } from "lucide-react";
 import { useRouter } from "next/navigation";
 import * as React from "react";
 import {
@@ -12,6 +13,7 @@ import { DashboardCard } from "@/components/dashboard/DashboardCard";
 import { Button } from "@/components/ui/Button";
 import { Drawer } from "@/components/ui/Drawer";
 import { TeamBadge } from "@/components/ui/TeamBadge";
+import { downloadSheet } from "@/lib/excel";
 import {
   MONITORS_PER_TEAM,
   TEAM_IDS,
@@ -54,6 +56,41 @@ export function AdminTeamsClient({ attendees }: { attendees: Attendee[] }) {
 
   const monitorsOf = (team: TeamId) =>
     attendees.filter((a) => a.team === team && a.isTeamMonitor).length;
+
+  // Monitores primero; el resto conserva el orden por nombre
+  const exportTeam = (team: TeamId) =>
+    downloadSheet({
+      sheetName: TEAM_NAMES[team],
+      fileName: `equipo-${team}-cngrs26.xlsx`,
+      columns: [
+        { header: "Nombre", key: "firstName", width: 18 },
+        { header: "Apellido", key: "lastName", width: 18 },
+        { header: "Rol", key: "role", width: 12 },
+        { header: "Teléfono", key: "phone", width: 16 },
+        { header: "Edad", key: "age", width: 8 },
+        { header: "Género", key: "gender", width: 12 },
+        { header: "Localidad", key: "locality", width: 20 },
+        { header: "Estatus", key: "status", width: 14 },
+      ],
+      rows: attendees
+        .filter((a) => a.team === team)
+        .sort((a, b) => Number(b.isTeamMonitor) - Number(a.isTeamMonitor))
+        .map((a) => ({
+          firstName: a.firstName,
+          lastName: a.lastName,
+          role: a.isTeamMonitor ? "Monitor" : "Integrante",
+          phone: a.phone,
+          age: a.age,
+          gender:
+            a.gender === "M"
+              ? "Masculino"
+              : a.gender === "F"
+                ? "Femenino"
+                : "Otro",
+          locality: a.locality,
+          status: a.registrationStatus,
+        })),
+    });
 
   return (
     <div className="p-4 sm:p-8 space-y-8">
@@ -114,6 +151,16 @@ export function AdminTeamsClient({ attendees }: { attendees: Attendee[] }) {
         {selected && (
           <div className="space-y-8">
             <TeamBadge team={selected} className="h-40 w-40 mx-auto" />
+
+            <Button
+              variant="outline"
+              size="sm"
+              className="w-full"
+              disabled={!attendees.some((a) => a.team === selected)}
+              onClick={() => exportTeam(selected)}
+            >
+              <Download size={18} className="mr-2" /> Descargar Excel
+            </Button>
 
             {error && (
               <p
