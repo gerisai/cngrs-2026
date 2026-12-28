@@ -44,13 +44,12 @@ export function AdminRoomsClient({ canAssign, rooms, attendees }: Board) {
   const countIn = (roomId: number) => occupants.get(roomId)?.length ?? 0;
 
   const assigned = attendees.filter((a) => a.roomId !== null).length;
-  // Solo asistentes con pago completado: el staff y quien no ha liquidado no
-  // cuentan como pendientes de habitación
+  // El staff, Seguridad y los ponentes cuentan siempre; los asistentes, solo
+  // con pago completado
   const unassigned = attendees.filter(
     (a) =>
       a.roomId === null &&
-      a.role === "user" &&
-      a.registrationStatus === "completado",
+      (a.role !== "user" || a.registrationStatus === "completado"),
   ).length;
   const totalCapacity = rooms.reduce((sum, r) => sum + r.capacity, 0);
 
