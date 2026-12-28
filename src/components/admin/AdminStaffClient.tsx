@@ -1,6 +1,14 @@
 "use client";
 
-import { ArrowRightLeft, Eye, Lock, Pencil, Plus, Trash2 } from "lucide-react";
+import {
+  ArrowRightLeft,
+  Download,
+  Eye,
+  Lock,
+  Pencil,
+  Plus,
+  Trash2,
+} from "lucide-react";
 import { useRouter } from "next/navigation";
 import * as React from "react";
 import { deleteUser } from "@/app/actions/admin";
@@ -26,6 +34,7 @@ import {
   ModalTitle,
 } from "@/components/ui/Modal";
 import { Select } from "@/components/ui/Select";
+import { downloadSheet } from "@/lib/excel";
 import { ROOM_TYPE_LABELS } from "@/lib/rooms";
 import { textKey } from "@/lib/utils";
 
@@ -64,6 +73,34 @@ export function AdminStaffClient({ group, staff, canManage }: Board) {
         p.phone.includes(searchTerm)),
   );
 
+  // Exporta el grupo completo, sin importar la búsqueda ni los filtros
+  const handleExport = () =>
+    downloadSheet({
+      sheetName: groupName,
+      fileName: `${group}-cngrs26.xlsx`,
+      columns: [
+        { header: "Nombre", key: "firstName", width: 18 },
+        { header: "Apellido", key: "lastName", width: 18 },
+        { header: "Teléfono", key: "phone", width: 16 },
+        { header: "Género", key: "gender", width: 12 },
+        { header: "Habitación", key: "room", width: 18 },
+        { header: "Tipo de Habitación", key: "roomType", width: 24 },
+      ],
+      rows: staff.map((p) => ({
+        firstName: p.firstName,
+        lastName: p.lastName,
+        phone: p.phone,
+        gender:
+          p.gender === "M"
+            ? "Masculino"
+            : p.gender === "F"
+              ? "Femenino"
+              : "Otro",
+        room: p.room?.name ?? "Sin asignar",
+        roomType: p.room ? ROOM_TYPE_LABELS[p.room.type] : "",
+      })),
+    });
+
   const handleDelete = async (id: string) => {
     if (!confirm("¿Seguro que quieres eliminar a este miembro?")) return;
     const result = await deleteUser(id);
@@ -101,14 +138,24 @@ export function AdminStaffClient({ group, staff, canManage }: Board) {
             <span className="text-primary">{groupName}</span>
           </h1>
         </div>
-        {canManage && (
+        <div className="flex flex-wrap gap-3">
           <Button
-            onClick={() => setIsCreating(true)}
-            className="shrink-0 h-12 font-black uppercase text-xs tracking-widest shadow-lg shadow-primary/20"
+            variant="outline"
+            disabled={staff.length === 0}
+            onClick={handleExport}
+            className="shrink-0 h-12 font-black uppercase text-xs tracking-widest"
           >
-            <Plus size={18} className="mr-2" /> Nuevo Miembro
+            <Download size={18} className="mr-2" /> Descargar Excel
           </Button>
-        )}
+          {canManage && (
+            <Button
+              onClick={() => setIsCreating(true)}
+              className="shrink-0 h-12 font-black uppercase text-xs tracking-widest shadow-lg shadow-primary/20"
+            >
+              <Plus size={18} className="mr-2" /> Nuevo Miembro
+            </Button>
+          )}
+        </div>
       </header>
 
       <PeopleTabs active={group} />
